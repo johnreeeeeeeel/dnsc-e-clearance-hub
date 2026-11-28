@@ -3,10 +3,13 @@
 PIECE 3 adds only verify_manifest() (R14), because both importers need it.
 Jason (security engineer): add password hashing, tokens, roles, slip tokens and masking below.
 """
+import base64
 import hashlib
 import hmac
 import json
 import os
+import secrets
+import time
 
 import config
 import db
@@ -73,90 +76,121 @@ def verify_manifest(path, expected_source, conn=None, key=None):
         raise ManifestError("REPLAYED_FILE", "This file was already imported (nonce reused)")
     return m, raw
 
-# ---------------------------------------------------------------- authentication
-# These helpers support Phase 2 item 6. The remaining security/features work
-# described in Phase 3 is outside this patch.
-import base64
-import secrets
-import time
 
-PBKDF2_ITERATIONS = 310_000
-ACCESS_TOKEN_SECONDS = 60 * 60  # 1 hour
+# ======================================================================= passwords (R12)
+ITERATIONS = 600_000          # PBKDF2-HMAC-SHA256 work factor; tests lower it to stay fast
+MAX_PASSWORD_LENGTH = 128
+
+
+def hash_password(password, iterations=None):
+    """Return (password_hash, salt_hex). Format: pbkdf2_sha256$<iterations>$<hash_hex>.
+    A new random 16-byte salt is made for every password."""
+    iterations = iterations or ITERATIONS
+    salt = secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+    return f"pbkdf2_sha256${iterations}${digest.hex()}", salt.hex()
+
+
+def verify_password(password, stored_hash, salt_hex):
+    """True only if the password matches. Never raises on a damaged record."""
+    try:
+        algo, iterations, expected = stored_hash.split("$")
+        if algo != "pbkdf2_sha256" or len(password) > MAX_PASSWORD_LENGTH:
+            return False
+        digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt_hex), int(iterations))
+        return hmac.compare_digest(digest.hex(), expected)
+    except (ValueError, AttributeError, TypeError):
+        return False
+
+
+_DUMMY_HASH = None
+
+
+def burn_time(password):
+    """Do the same work as a real check, so an unknown username takes as long as a wrong password."""
+    global _DUMMY_HASH
+    if _DUMMY_HASH is None or int(_DUMMY_HASH[0].split("$")[1]) != ITERATIONS:
+        _DUMMY_HASH = hash_password("dummy-password")
+    verify_password(password, _DUMMY_HASH[0], _DUMMY_HASH[1])
+
+
+# ========================================================================= tokens (R12)
+TOKEN_TTL = 1800              # 30 minutes (docs/api_spec.md)
 
 
 class TokenError(Exception):
-    """Raised when an access token is missing, invalid, or expired."""
+    """code is BAD_TOKEN or TOKEN_EXPIRED."""
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+        self.message = message
 
 
-def hash_password(password, iterations=PBKDF2_ITERATIONS):
-    """Return (password_hash, salt) using PBKDF2-HMAC-SHA256."""
-    if not isinstance(password, str) or not password:
-        raise ValueError("password must be a non-empty string")
-    salt = secrets.token_hex(16)
-    digest = hashlib.pbkdf2_hmac(
-        "sha256", password.encode("utf-8"), salt.encode("utf-8"), iterations
-    ).hex()
-    return digest, salt
+def _b64(data):
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
 
 
-def verify_password(password, salt, expected_hash, iterations=PBKDF2_ITERATIONS):
-    """Constant-time password verification."""
-    if not all(isinstance(v, str) for v in (password, salt, expected_hash)):
-        return False
-    actual = hashlib.pbkdf2_hmac(
-        "sha256", password.encode("utf-8"), salt.encode("utf-8"), iterations
-    ).hex()
-    return hmac.compare_digest(actual, expected_hash)
+def _unb64(text):
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
 
-def _b64url_encode(raw):
-    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+def _secret(secret=None):
+    secret = secret if secret is not None else config.get("HUB_SECRET_KEY", "")
+    if len(secret) < 16:
+        raise RuntimeError("HUB_SECRET_KEY is missing or shorter than 16 characters (check .env)")
+    return secret.encode("utf-8")
 
 
-def _b64url_decode(value):
-    return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+def create_token(username, role, office=None, secret=None, ttl=TOKEN_TTL, now=None):
+    """Signed token: base64url(json payload) + '.' + base64url(HMAC-SHA256). Holds no password."""
+    now = int(now if now is not None else time.time())
+    payload = {"sub": username, "role": role, "office": office, "iat": now, "exp": now + ttl}
+    body = _b64(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode())
+    sig = hmac.new(_secret(secret), body.encode("ascii"), hashlib.sha256).digest()
+    return body + "." + _b64(sig)
 
 
-def create_access_token(username, role, expires_in=ACCESS_TOKEN_SECONDS):
-    """Create a compact HMAC-SHA256 signed token. Returns (token, lifetime_seconds)."""
-    secret = config.get("HUB_SECRET_KEY", "")
-    if not secret:
-        raise RuntimeError("HUB_SECRET_KEY is not configured")
-    if role not in ("student", "staff", "admin"):
-        raise ValueError("Invalid user role")
-    now = int(time.time())
-    payload = {
-        "sub": username,
-        "role": role,
-        "iat": now,
-        "exp": now + int(expires_in),
-    }
-    encoded = _b64url_encode(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode())
-    signature = hmac.new(secret.encode(), encoded.encode("ascii"), hashlib.sha256).digest()
-    return encoded + "." + _b64url_encode(signature), int(expires_in)
-
-
-def decode_access_token(token):
-    """Validate token signature and expiry; return its claims."""
-    secret = config.get("HUB_SECRET_KEY", "")
-    if not secret:
-        raise TokenError("Authentication is not configured")
+def verify_token(token, secret=None, now=None):
+    """Return the payload dict or raise TokenError."""
     try:
-        encoded, supplied_signature = token.split(".", 1)
-        expected_signature = _b64url_encode(
-            hmac.new(secret.encode(), encoded.encode("ascii"), hashlib.sha256).digest()
-        )
-        if not hmac.compare_digest(expected_signature, supplied_signature):
-            raise TokenError("Invalid access token")
-        payload = json.loads(_b64url_decode(encoded).decode("utf-8"))
-        if not isinstance(payload, dict):
-            raise TokenError("Invalid access token")
-        if not isinstance(payload.get("sub"), str) or payload.get("role") not in ("student", "staff", "admin"):
-            raise TokenError("Invalid access token")
-        if not isinstance(payload.get("exp"), int) or payload["exp"] <= int(time.time()):
-            raise TokenError("Access token has expired")
-        return payload
+        body, sig = token.split(".")
+        expected = hmac.new(_secret(secret), body.encode("ascii"), hashlib.sha256).digest()
+        if not hmac.compare_digest(expected, _unb64(sig)):
+            raise TokenError("BAD_TOKEN", "Invalid token")
+        payload = json.loads(_unb64(body))
     except TokenError:
         raise
-    except (ValueError, TypeError, UnicodeDecodeError, json.JSONDecodeError):
-        raise TokenError("Invalid access token")
+    except (ValueError, AttributeError, TypeError, UnicodeError):
+        raise TokenError("BAD_TOKEN", "Invalid token")
+    if not isinstance(payload, dict) or not isinstance(payload.get("exp"), int) or not isinstance(payload.get("sub"), str):
+        raise TokenError("BAD_TOKEN", "Invalid token")
+    if int(now if now is not None else time.time()) >= payload["exp"]:
+        raise TokenError("TOKEN_EXPIRED", "Token expired, please log in again")
+    return payload
+
+
+# ============================================================================ throttle (R12)
+class LoginThrottle:
+    """Block a username after `max_failures` wrong passwords within `window` seconds (in memory)."""
+    def __init__(self, max_failures=5, window=600):
+        self.max_failures, self.window, self.failures = max_failures, window, {}
+
+    def _recent(self, key, now):
+        recent = [t for t in self.failures.get(key, []) if now - t < self.window]
+        self.failures[key] = recent
+        return recent
+
+    def retry_after(self, key, now=None):
+        """Seconds to wait if blocked, else 0."""
+        now = now if now is not None else time.time()
+        recent = self._recent(key.lower(), now)
+        if len(recent) >= self.max_failures:
+            return max(1, int(self.window - (now - recent[0])))
+        return 0
+
+    def record_failure(self, key, now=None):
+        now = now if now is not None else time.time()
+        self._recent(key.lower(), now).append(now)
+
+    def reset(self, key):
+        self.failures.pop(key.lower(), None)

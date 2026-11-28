@@ -165,6 +165,21 @@ def get_clearance(conn, student_id):
     return sorted(rows, key=lambda r: OFFICES.index(r["office"]))
 
 
+# ------------------------------------------------------------------- users
+def create_user(conn, username, password_hash, salt, role, office=None):
+    """Returns True if created, False if the username already exists."""
+    cur = conn.execute(
+        """INSERT OR IGNORE INTO users (username, password_hash, salt, role, office, created_at)
+           VALUES (?,?,?,?,?,?)""",
+        (username, password_hash, salt, role, office, config.now_iso()),
+    )
+    return cur.rowcount == 1
+
+
+def get_user(conn, username):
+    return conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+
+
 # ------------------------------------------------------------- import logs
 def add_reject(conn, source, source_file, position, student_id, reasons):
     conn.execute(
