@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>My clearance - DNSC e-Clearance Hub</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div class="topbar" id="topbar"></div>
+    <main>
+        <div id="error" class="error" role="alert"></div>
+        <div id="overall"></div>
+        <div class="card">
+            <h2>Deadline</h2>
+            <p id="deadline">Loading...</p>
+        </div>
+        <div class="card">
+            <h2>Offices</h2>
+            <ul class="offices" id="offices"></ul>
+        </div>
+        <div class="card slip">
+            <h2>Clearance slip</h2>
+            <p id="slip-note">Loading...</p>
+            <button id="slip-btn" disabled>Get my slip</button>
+            <div id="slip-out"></div>
+        </div>
+    </main>
+    <script src="js/api.js"></script>
+    <script src="js/student.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Log in - DNSC e-Clearance Hub</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div class="login">
+        <div class="card">
+            <h1>DNSC e-Clearance Hub</h1>
+            <p class="hint">Log in with your student ID or staff username.</p>
+            <form id="form" novalidate>
+                <label for="username">Username</label>
+                <input id="username" name="username" autocomplete="username" required
+                    placeholder="2024-12345 or staff_library">
+                <label for="password">Password</label>
+                <input id="password" name="password" type="password" autocomplete="current-password" required>
+                <div id="error" class="error" role="alert"></div>
+                <button type="submit" id="go">Log in</button>
+            </form>
+        </div>
+    </div>
+    <script src="js/api.js"></script>
+    <script>
+        const existing = session.get();
+        if (existing) location.replace(PAGES[existing.role]);
+
+        const msg = new URLSearchParams(location.search).get("msg");
+        if (msg) $("#error").textContent = msg;
+
+        $("#form").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const username = $("#username").value.trim(), password = $("#password").value;
+            const err = $("#error"), btn = $("#go");
+            err.textContent = "";
+            if (!username || !password) { err.textContent = "Enter your username and password."; return; }
+            btn.disabled = true; btn.textContent = "Logging in...";
+            try {
+                const r = await api("/auth/login", { method: "POST", body: { username, password } });
+                session.set({ token: r.token, role: r.role, office: r.office, username });
+                location.href = PAGES[r.role];            // student.html, staff.html or admin.html
+            } catch (ex) {
+                err.textContent = ex.code === "TOO_MANY_ATTEMPTS"
+                    ? "Too many failed attempts. Wait a few minutes and try again."
+                    : ex.message;
+                btn.disabled = false; btn.textContent = "Log in";
+            }
+        });
+    </script>
+</body>
+
+</html>

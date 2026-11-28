@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Admin dashboard - DNSC e-Clearance Hub</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div class="topbar" id="topbar"></div>
+    <main>
+        <div id="error" class="error" role="alert"></div>
+        <div class="tabs" role="tablist">
+            <button role="tab" data-tab="clearance" aria-selected="true">Clearance</button>
+            <button role="tab" data-tab="verify" aria-selected="false">Verify slip</button>
+            <button role="tab" data-tab="audit" aria-selected="false">Audit log</button>
+            <button role="tab" data-tab="rejects" aria-selected="false">Import rejects</button>
+            <button role="tab" data-tab="reports" aria-selected="false">Reports</button>
+        </div>
+        <section id="tab-clearance" class="card">
+            <h2>Clearance</h2>
+            <div class="filters">
+                <div><label for="f-office">Office</label>
+                    <select id="f-office">
+                        <option value="">All offices</option>
+                        <option value="REGISTRAR">Registrar</option>
+                        <option value="LIBRARY">Library</option>
+                        <option value="ACCOUNTING">Accounting</option>
+                        <option value="STUDENT_AFFAIRS">Student Affairs</option>
+                    </select>
+                </div>
+                <div><label for="f-status">Status</label>
+                    <select id="f-status">
+                        <option value="">All</option>
+                        <option>HOLD</option>
+                        <option>CLEARED</option>
+                    </select>
+                </div>
+            </div>
+            <div class="scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Office</th>
+                            <th>Status</th>
+                            <th>Reason</th>
+                            <th>Updated</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="rows"></tbody>
+                </table>
+            </div>
+            <div class="empty" id="empty" hidden>No records match these filters.</div>
+            <div class="pager" id="pager"></div>
+        </section>
+        <section id="tab-verify" hidden>
+            <div class="card">
+                <h2>Verify a clearance slip</h2>
+                <label for="slip-token">Slip token (from the student's QR code)</label>
+                <textarea id="slip-token" spellcheck="false"></textarea>
+                <div class="row-end"><button id="verify-btn">Verify slip</button></div>
+                <div id="verify-out" class="result"></div>
+            </div>
+        </section>
+        <section id="tab-audit" class="card" hidden>
+            <h2>Audit log</h2>
+            <div id="audit-box"></div>
+        </section>
+        <section id="tab-rejects" class="card" hidden>
+            <h2>Import rejects</h2>
+            <div class="filters">
+                <div><label for="rej-source">Source</label>
+                    <select id="rej-source">
+                        <option value="">All</option>
+                        <option>library</option>
+                        <option>accounting</option>
+                        <option>registrar</option>
+                    </select>
+                </div>
+            </div>
+            <div id="rejects-box"></div>
+        </section>
+        <section id="tab-reports" class="card" hidden>
+            <h2>Download clearance report</h2>
+            <p>Student IDs are masked in every report.</p>
+            <div class="row-end" style="justify-content:flex-start">
+                <button data-fmt="csv">CSV</button><button data-fmt="json">JSON</button><button
+                    data-fmt="xml">XML</button>
+            </div>
+            <div id="report-out" class="result"></div>
+        </section>
+    </main>
+    <dialog id="dlg">
+        <form id="dlg-form">
+            <h2 id="dlg-title"></h2>
+            <label for="dlg-text" id="dlg-label"></label>
+            <textarea id="dlg-text" maxlength="200"></textarea>
+            <div id="dlg-error" class="error" role="alert"></div>
+            <div class="row-end">
+                <button type="button" class="ghost" id="dlg-cancel">Cancel</button>
+                <button type="submit" id="dlg-ok">Confirm</button>
+            </div>
+        </form>
+    </dialog>
+    <script src="js/api.js"></script>
+    <script>const me = requireRole("admin"); header("DNSC e-Clearance Hub - Admin", me);</script>
+    <script src="js/staff.js"></script>
+    <script src="js/admin.js"></script>
+</body>
+
+</html>
