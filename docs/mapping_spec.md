@@ -1,117 +1,174 @@
-# Mapping Specification (R9)
+# Mapping Specification (R9, R10)
 
 Owner: Joviet Getalla (Data integration engineer)
+Last updated: 2026-11-28
 Sources: Registrar API (JSON), Library export (XML), Accounting export (CSV), Student Affairs (Hub form)
+Code: `backend/registrar_client.py`, `backend/importers/library_xml.py`, `backend/importers/accounting_csv.py`, `backend/clearance.py`, `backend/reports.py`
 
 ## 1. Common clearance schema
 
-One row per **student + office** in table `clearance`.
+One row per **student + office** in table `clearance` (primary key: student_id + office).
 
 | Field | Type | Meaning |
 |---|---|---|
-| student_id | TEXT | `YYYY-NNNNN`, must exist in the Registrar list |
+| student_id | TEXT | `YYYY-NNNNN`, must exist in the Registrar list (foreign key) |
 | office | TEXT | `REGISTRAR`, `LIBRARY`, `ACCOUNTING`, `STUDENT_AFFAIRS` |
 | status | TEXT | `CLEARED` or `HOLD` |
-| reason | TEXT | Why (always filled for HOLD, short note for CLEARED) |
-| source | TEXT | `IMPORT` or `MANUAL` |
-| source_file | TEXT | File name that produced the row (NULL for MANUAL) |
-| updated_at | TEXT | ISO 8601 timestamp |
+| reason | TEXT | Why (always filled) |
+| source | TEXT | `IMPORT` or `MANUAL` (a staff sign-off or hold) |
+| source_file | TEXT | File that produced the row (`registrar-api` for the Registrar; NULL for MANUAL) |
+| updated_at | TEXT | ISO 8601 with +08:00 |
 | updated_by | TEXT | `system` or the staff username |
 
-Overall status per student: **CLEARED only if all 4 offices are CLEARED**, otherwise **HOLD** with the list of offices on hold.
+**Overall status per student:** CLEARED only if all 4 offices are CLEARED, otherwise HOLD with the offices on hold ("On hold at: Registrar, Library").
 
 ## 2. General rules (all sources)
 
-1. The **Registrar student list is the master record**. A student_id not in it is rejected.
-2. Name, program and email shown anywhere in the Hub come from the Registrar, never from the Library or Accounting file.
+1. The **Registrar student list is the master record**. A student_id that is not in it is rejected.
+2. Names, program and year level shown anywhere come from the Registrar, never from the Library or Accounting file.
 3. Student ID must match `^\d{4}-\d{5}$`.
-4. Every rejected record goes to `reject_log` with: source, source_file, record position (card number or CSV line), student_id (as given), reason code, detail, timestamp. **All failed rules are recorded**, joined with `;`.
+4. Every rejected record is written to `reject_log`: source, source_file, position (card number, CSV line or record number), student_id as given (cut to 20 characters), reason codes (a list), time. **All failed rules are recorded** for a record, in a fixed order.
 5. A rejected record never changes a clearance row.
-6. If a student has no record in an office file, that office is **CLEARED** with reason "No record in <office>".
-7. `MANUAL` rows (staff sign-off or hold) are never overwritten by an import.
-8. Before any record is read, the file's manifest must pass (signature, hash, nonce not used before). Otherwise the whole file is rejected (see section 6).
+6. A student with no record in an office has no row. The Hub treats that as **CLEARED, reason "No record in <office>"** (`source` DEFAULT, not stored). This is done in `clearance.py`.
+7. `MANUAL` rows (staff sign-off or hold) are never overwritten by an import (enforced in the database upsert).
+8. A re-run of a file never creates duplicate rows: rows are updated in place.
+9. Before any record is read, the file's manifest must pass (section 6). The importer parses the same bytes it verified.
+10. An import is **all or nothing**: if anything crashes midway, nothing from that file is saved.
 
 ## 3. Registrar (JSON) to schema
 
-| Source field | Target | Rule | Reject condition |
+Endpoint `GET /students?page=&size=20`, all pages are fetched **before** anything is written. If any page fails, the database is left unchanged.
+
+| Source field | Target | Rule | Reject condition (code) |
 |---|---|---|---|
-| student_id | students.student_id | Copy | Does not match `^\d{4}-\d{5}$` |
-| last_name, first_name, middle_initial | students.name | Store as given | Missing last_name or first_name |
-| program_code | students.program_code | Copy | Not one of AGRI, CRIM, EDMATH, IS, IT |
+| student_id | students.student_id | Copy | Not `^\d{4}-\d{5}$` (`BAD_STUDENT_ID`); seen twice in one sync (`DUPLICATE`) |
+| last_name, first_name | students.last_name, first_name | Copy | Empty or missing (`MISSING_NAME`) |
+| middle_initial | students.middle_initial | Copy (optional) | - |
+| program_code | students.program_code | Copy | Not one of AGRI, CRIM, EDMATH, IS, IT (`UNKNOWN_PROGRAM`) |
 | program_name | students.program_name | Copy | - |
-| year_level | students.year_level | Integer | Not 1 to 6 |
-| email | students.email | Copy | No `@` |
-| status | clearance (REGISTRAR) | ENROLLED gives CLEARED "Enrolled". LOA gives HOLD "Student is on leave of absence; clearance not applicable until re-enrolled." | Any other value is logged and treated as HOLD "Unknown registrar status" |
+| year_level | students.year_level | Integer | Not a whole number 1 to 6 (`BAD_YEAR_LEVEL`) |
+| email | students.email | Copy | Has no `@` (`BAD_EMAIL`) |
+| any required field | - | - | Missing or empty (`MISSING_FIELD`) |
+| status | clearance (REGISTRAR) | `ENROLLED` gives CLEARED "Enrolled". `LOA` gives HOLD "Student is on leave of absence; clearance not applicable until re-enrolled." Any other value gives HOLD "Unknown registrar status". | - |
+
+Registrar API errors (401, 404, 400, 5xx, timeout, bad JSON) are handled in `registrar_client.py` (R5) and described in the API spec section 6.
 
 ## 4. Library XML to schema
 
-File structure: `<borrowers>` containing `<borrower card="LIB-0001">` with `name, studentNo, program, yearLevel, email, lastBorrowed, unreturnedBooks, unpaidFines`.
+File: `<borrowers>` containing `<borrower card="LIB-0001">` with `name, studentNo, program, yearLevel, email, lastBorrowed, unreturnedBooks, unpaidFines`.
 
-| Source field | Target | Transformation | Reject condition (reason code) |
+| Source field | Target | Transformation | Reject condition (code) |
 |---|---|---|---|
-| @card | reject_log position | Used to identify the record | Missing card |
-| studentNo | clearance.student_id | Trim | Not `^\d{4}-\d{5}$` (`BAD_STUDENT_NO`); not in Registrar (`NOT_IN_REGISTRAR`); a second record for a student already accepted in this file (`DUPLICATE`) |
-| name | not stored (validation only) | Must match `LAST, First M.` (last name in capitals, one middle initial with a dot) | `BAD_NAME_FORMAT` |
-| program | validation only | Map: BSA=AGRI, BSED-MATH=EDMATH, BSCRIM=CRIM, BSIT=IT, BSIS=IS | Not in the map (`UNKNOWN_PROGRAM`, example BSHM); maps to a code different from the Registrar's (`PROGRAM_MISMATCH`) |
-| lastBorrowed | not stored | Parse as `MM/DD/YYYY` | Not a real date (`BAD_DATE`, example 31/09/2026) |
-| unreturnedBooks | clearance.reason | Integer | Not a whole number >= 0 (`BAD_NUMBER`) |
-| unpaidFines | clearance.reason | Decimal with 2 places | Not numeric (`BAD_NUMBER`); negative (`NEGATIVE_FINE`) |
+| @card | reject_log position | Identifies the record | Missing (`MISSING_CARD`; position becomes `borrower #N`) |
+| name | not stored (validation only) | Must be `LAST, First M.` (last name in capitals, first name(s), one initial with a dot) | `BAD_NAME_FORMAT` |
+| studentNo | clearance.student_id | Trim | Not `^\d{4}-\d{5}$` (`BAD_STUDENT_NO`); not in Registrar (`NOT_IN_REGISTRAR`); student already accepted earlier in this file (`DUPLICATE`) |
+| program | validation only | BSA=AGRI, BSED-MATH=EDMATH, BSCRIM=CRIM, BSIT=IT, BSIS=IS | Not in the map (`UNKNOWN_PROGRAM`, e.g. BSHM); maps to a different code than the Registrar's (`PROGRAM_MISMATCH`) |
+| lastBorrowed | not stored | Strict `MM/DD/YYYY`, must be a real date | `BAD_DATE` (e.g. 31/09/2026) |
+| unreturnedBooks | clearance.reason | Whole number, 1 to 4 digits | `BAD_NUMBER` (text, negative, empty) |
+| unpaidFines | clearance.reason | Decimal, up to 2 places, no thousands separator | `BAD_NUMBER` (not numeric); `NEGATIVE_FINE` |
 | email, yearLevel | not stored | Ignored (Registrar is master) | - |
 
-**Status rule:** unreturnedBooks > 0 or unpaidFines > 0 gives HOLD, reason "N unreturned book(s); unpaid fines PHP X.XX" (only mention what applies). Otherwise CLEARED "No library obligations".
+Reason order in the log: MISSING_CARD, BAD_NAME_FORMAT, BAD_STUDENT_NO or NOT_IN_REGISTRAR, DUPLICATE, UNKNOWN_PROGRAM or PROGRAM_MISMATCH, BAD_DATE, BAD_NUMBER, NEGATIVE_FINE.
 
-**Duplicate rule:** the first valid record for a student is kept; any later record for the same student is rejected.
+**Status rule:** unreturnedBooks > 0 or unpaidFines > 0 gives HOLD, reason "1 unreturned book(s); unpaid fines PHP 40.50", "2 unreturned book(s)" or "Unpaid fines PHP 10.00" (only what applies). Otherwise CLEARED "No library obligations".
+
+**Duplicate rule:** the first valid record for a student is kept; later records for the same student are rejected.
+
+**XML safety (R11):** any `<!DOCTYPE` or `<!ENTITY` makes the whole file `BAD_FORMAT`. This blocks entity-expansion and external-entity attacks.
 
 ## 5. Accounting CSV to schema
 
-Header: `StudentNo,Name,Term,Assessed,Paid,Balance,LastPaymentDate`. Line 1 is the header; CSV is read with a real CSV parser (names and amounts contain commas inside quotes).
+Header (exactly): `StudentNo,Name,Term,Assessed,Paid,Balance,LastPaymentDate`. Line 1 is the header. The file is read with a real CSV parser (names contain commas inside quotes). UTF-8, with or without BOM.
 
-| Source field | Target | Transformation | Reject condition (reason code) |
+| Source field | Target | Transformation | Reject condition (code) |
 |---|---|---|---|
-| StudentNo | clearance.student_id | Trim | Not `^\d{4}-\d{5}$` (`BAD_STUDENT_NO`); not in Registrar (`NOT_IN_REGISTRAR`); already accepted earlier in this file (`DUPLICATE`) |
-| Name | not stored | Ignored (Registrar is master) | - |
-| Term | clearance.reason | Copy, e.g. `1S 2026-2027` | Empty (`MISSING_TERM`) |
-| Assessed, Paid, Balance | clearance.reason | Remove thousands separators (`10,450.50` becomes `10450.50`), parse as Decimal | Not numeric (`BAD_AMOUNT`); negative (`NEGATIVE_AMOUNT`); Assessed - Paid is not equal to Balance (`BALANCE_MISMATCH`) |
-| LastPaymentDate | not stored | Parse as `YYYY-MM-DD`. Empty is allowed (means no payment yet) | Present but not a real date (`BAD_DATE`, example 2026-13-01) |
+| (row) | - | Must have exactly 7 columns | `MALFORMED_ROW` |
+| StudentNo | clearance.student_id | Trim | `BAD_STUDENT_NO`; `NOT_IN_REGISTRAR`; `DUPLICATE` (already accepted earlier in this file) |
+| Name | not stored | Ignored | - |
+| Term | clearance.reason | Copy, e.g. `1S 2026-2027` | Empty (`MISSING_TERM`); characters outside letters, digits, space, dot, hyphen (`BAD_TERM`) |
+| Assessed, Paid, Balance | clearance.reason | Remove thousands separators (`10,450.50` becomes `10450.50`); Decimal with up to 2 places | Not a valid amount (`BAD_AMOUNT`); negative (`NEGATIVE_AMOUNT`); Assessed - Paid is not Balance (`BALANCE_MISMATCH`) |
+| LastPaymentDate | not stored | `YYYY-MM-DD`. **Empty is allowed** (no payment yet) | Present but not a real date (`BAD_DATE`) |
 
-**Status rule:** Balance > 0 gives HOLD, reason "Unpaid balance PHP X,XXX.XX (1S 2026-2027)". Balance = 0 gives CLEARED "No balance".
+Reason order: BAD_STUDENT_NO or NOT_IN_REGISTRAR, MISSING_TERM or BAD_TERM, BAD_AMOUNT or NEGATIVE_AMOUNT or BALANCE_MISMATCH, BAD_DATE, DUPLICATE. The position in the log is `line N` (header is line 1).
 
-## 6. Manifest and file-level rejects (R14)
+**Status rule:** Balance > 0 gives HOLD "Unpaid balance PHP 10,450.50 (1S 2026-2027)". Balance = 0 gives CLEARED "No balance".
 
-| Check | Reject reason |
-|---|---|
-| `<file>.manifest.json` missing or invalid JSON | `NO_MANIFEST` |
-| HMAC-SHA256 signature does not match (key, sorted keys, separators `,` `:`) | `BAD_SIGNATURE` |
-| SHA-256 of the file bytes (read as binary) differs from `sha256` | `HASH_MISMATCH` |
-| `nonce` already stored in `import_log` | `REPLAYED_FILE` |
-| Number of records differs from `record_count` | `COUNT_MISMATCH` |
-| `source` does not match the importer (library, accounting) | `WRONG_SOURCE` |
+## 6. Manifest and file-level refusals (R14)
 
-A file-level reject stops the import before any record is read, moves nothing to `archive/`, and is written to `import_log` and the log file.
+Manifest `<file>.manifest.json` fields: `file, source, sha256, record_count, created_at, nonce, signature`. The signature is HMAC-SHA256 over the manifest without `signature` (keys sorted, separators `,` and `:`), with the key `STARTER_HMAC_KEY` from `.env` (the public demo key for the starter files only).
+
+Checks run in this order. The first failure refuses the **whole file** before any record is read:
+
+| Order | Check | Code |
+|---|---|---|
+| 0 | Key not set in `.env` | `NO_KEY` |
+| 1 | Manifest missing, not JSON, or a field missing or the wrong type | `NO_MANIFEST` |
+| 2 | HMAC signature does not match | `BAD_SIGNATURE` |
+| 3 | File larger than 20 MB | `FILE_TOO_LARGE` |
+| 3 | File cannot be read | `NO_FILE` |
+| 3 | SHA-256 of the file's raw bytes differs from `sha256` | `HASH_MISMATCH` |
+| 4 | `source` is not what this importer expects (library or accounting) | `WRONG_SOURCE` |
+| 5 | `nonce` already stored in `import_log` (replay) | `REPLAYED_FILE` |
+| 6 | Library XML: DOCTYPE or ENTITY present, malformed XML, or root is not `<borrowers>` | `BAD_FORMAT` |
+| 6 | Accounting CSV: header differs, or the file is not UTF-8 | `BAD_FORMAT` |
+| 7 | Number of records differs from `record_count` | `COUNT_MISMATCH` |
+
+What happens next:
+- Every refusal is written to `import_log` (result = the code) with **nonce NULL**. The nonce is stored **only after a successful import** (even if some rows were rejected). Reason: a tampered copy has the same manifest and nonce as the real file, so storing its nonce would make the real file look like a replay.
+- The automation script moves a refused file and its manifest to `quarantine/`, **except** `NO_MANIFEST` and `NO_FILE`, which stay in `drop_folder/` (the manifest may still be arriving). A successfully imported file goes to `archive/`.
 
 ## 7. Student Affairs (manual)
 
-No file. Staff enter holds in the Hub form (organization membership or unreturned equipment). Default for every student is CLEARED "No record in Student Affairs". These are `MANUAL` rows with an audit log entry.
+No file. Staff enter holds in the Hub (organization membership or unreturned equipment). Every student defaults to CLEARED "No record in Student Affairs". Holds and sign-offs are `MANUAL` rows with an audit log entry.
 
-## 8. Expected results for the starter files (use as test oracles)
+## 8. Expected results for the starter files (test oracles)
 
-| File | Records | Accepted | Rejected |
+| Input | Records | Accepted | Rejected |
 |---|---|---|---|
+| Registrar API | 40 | 40 | 0 |
 | library_export_2026-11-20.xml | 29 | 25 | 4 |
 | accounting_balances_2026-11-20.csv | 42 | 40 | 2 |
 | tamper_tests accounting file | - | 0 | whole file `HASH_MISMATCH` |
-
-Expected rejects:
+| Same file imported twice | - | - | second run `REPLAYED_FILE` |
 
 | Source | Position | student_id | Reason codes |
 |---|---|---|---|
-| Library | LIB-0026 | 2025-77777 | BAD_NAME_FORMAT; NOT_IN_REGISTRAR |
+| Library | LIB-0026 | 2025-77777 | BAD_NAME_FORMAT, NOT_IN_REGISTRAR |
 | Library | LIB-0027 | 2026-1234 | BAD_STUDENT_NO |
-| Library | LIB-0028 | 2024-99999 | NOT_IN_REGISTRAR; UNKNOWN_PROGRAM (BSHM); BAD_DATE (31/09/2026) |
-| Library | LIB-0029 | 2023-59928 | DUPLICATE (of LIB-0001); NEGATIVE_FINE (-5.00) |
-| Accounting | CSV line 42 | 2023-55555 | NOT_IN_REGISTRAR |
-| Accounting | CSV line 43 | 2024-45481 | BAD_AMOUNT (Paid "abc", Balance "x"); BAD_DATE (2026-13-01); DUPLICATE |
+| Library | LIB-0028 | 2024-99999 | NOT_IN_REGISTRAR, UNKNOWN_PROGRAM (BSHM), BAD_DATE (31/09/2026) |
+| Library | LIB-0029 | 2023-59928 | DUPLICATE (of LIB-0001), NEGATIVE_FINE (-5.00) |
+| Accounting | line 42 | 2023-55555 | NOT_IN_REGISTRAR |
+| Accounting | line 43 | 2024-45481 | BAD_AMOUNT (Paid "abc", Balance "x"), BAD_DATE (2026-13-01), DUPLICATE |
 
-Things that look wrong but are **accepted**: empty LastPaymentDate (8 rows with a student in the Registrar), amounts with thousands separators, and payment dates after the export date (2026-11-23 to 2026-11-26) because the Hub does not use payment dates for the status.
+Looks wrong but is **accepted**: empty LastPaymentDate (8 rows for Registrar students), amounts with thousands separators, and payment dates after the export date (2026-11-23 to 2026-11-26), because the Hub does not use payment dates for the status.
 
-**LOA student:** 2025-81367 (Ana Morales) is LOA in the Registrar. Registrar office = HOLD, and Library and Accounting are still computed normally.
+**Combined result after both imports and the Registrar sync:**
+
+| Office | HOLD | CLEARED | Note |
+|---|---|---|---|
+| REGISTRAR | 1 | 39 | Ana Morales 2025-81367 (LOA) |
+| LIBRARY | 15 | 25 | 15 of the CLEARED have no library record |
+| ACCOUNTING | 21 | 19 | |
+| STUDENT_AFFAIRS | 0 | 40 | All default |
+| **Overall** | **29 students** | **11 students** | |
+
+**LOA student:** 2025-81367 is HOLD at Registrar and also HOLD at Library (1 book and PHP 40.50). The other offices are computed normally.
+
+## 9. Output mapping: Registrar report (R10, R16)
+
+`GET /api/v1/reports/clearance?format=csv|json|xml`. One row per student and office. **Names, real IDs and hold reasons are not included.**
+
+| Report field | Taken from | Rule |
+|---|---|---|
+| student_id | clearance.student_id | **Masked**: `2024-45481` becomes `2024-***81` (year and last 2 digits). Anything not matching the ID pattern becomes `****-*****`. |
+| program | students.program_code | Copy |
+| year_level | students.year_level | Copy |
+| office | clearance.office | Copy |
+| status | clearance.status (CLEARED if no row) | Copy |
+| overall | computed | Student's overall status (CLEARED or HOLD) |
+
+Format rules:
+- **CSV:** header row, UTF-8, one line per row. A cell starting with `=`, `+`, `-`, `@`, tab or CR gets a leading `'` (spreadsheet formula injection guard).
+- **JSON:** `{"generated_at", "count", "filters", "data": [...]}`.
+- **XML:** `<clearanceReport generated="..." count="..."><row>...</row></clearanceReport>`, built with an XML library so special characters are escaped.
+- Two different students can share one masked ID (same year and last 2 digits). That is accepted for a posted report.
