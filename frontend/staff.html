@@ -46,7 +46,8 @@
             <h2>Verify a clearance slip</h2>
             <label for="slip-token">Slip token (from the student's QR code)</label>
             <textarea id="slip-token" spellcheck="false"></textarea>
-            <div class="row-end"><button id="verify-btn">Verify slip</button></div>
+            <div class="row-end"><select id="scan-camera" aria-label="Camera" hidden style="width:auto;max-width:240px"></select><button type="button" class="ghost" id="scan-btn">Scan with camera</button><button id="verify-btn">Verify slip</button></div>
+            <video id="scan-video" playsinline muted hidden style="width:100%;max-width:360px;margin-top:.75rem;border-radius:6px"></video>
             <div id="verify-out" class="result"></div>
         </div>
     </main>
@@ -65,6 +66,7 @@
     <script src="js/api.js"></script>
     <script>const me = requireRole("staff"); header("DNSC e-Clearance Hub - Staff", me);</script>
     <script src="js/staff.js"></script>
+    <script src="js/scanner.js"></script>
 </body>
 
 </html>

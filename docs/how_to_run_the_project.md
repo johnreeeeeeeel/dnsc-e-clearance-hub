@@ -21,7 +21,13 @@ HUB_HMAC_KEY=7389c340db917e360f302e9ef1d11bdc
 HUB_SECRET_KEY=6c029f843f12fa6d6b11b087b138fca7
 STARTER_HMAC_KEY=it312-starter-demo-key-change-me
 
-DEMO_PASSWORD=07099d14d2f66484c987a9c29cd37b72
+// PASSWORDS FOR DEMO
+ADMIN_PASSWORD=Admin@123**
+REGISTRAR_PASSWORD=Registrar@123**
+LIBRARIAN_PASSWORD=Librarian@123**
+CASHIER_PASSWORD=Cashier@123**
+OSA_PASSWORD=Osa@123**
+STUDENT_PASSWORD=Student@123**
 ```
 
 ## 3. Terminal 1: Start the Mock Registrar
@@ -117,23 +123,25 @@ Visit:
 
 | Username | Password |
 |---|---|
-| `admin` | `Admin#2026-demo` |
+| `admin1` | `Admin@123**` |
 
 ### Staff
 
 **Roles:** Registrar, Library, Accounting, Student Affairs
 
-| Username | Password |
-|---|---|
-| `staff_registrar` | `Staff#2026-demo` |
-| `staff_library` | `Staff#2026-demo` |
-| `staff_accounting` | `Staff#2026-demo` |
-| `staff_affairs` | `Staff#2026-demo` |
+| Username | Office | Password |
+|---|---|---|
+| `registrar1` | Registrar | `Registrar@123**` |
+| `librarian1` | Library | `Librarian@123**` |
+| `cashier1` | Accounting | `Cashier@123**` |
+| `osa1` | Student Affairs | `Osa@123**` |
 
 ### Student
 
 | Username | Password |
 |---|---|
-| `2024-45481` | `Student#2026-demo` |
+| `2024-45481` | `Student@123**` |
+
+All students use the same password. Their username is their student ID.
 
 ---
