@@ -1,3 +1,6 @@
+# pyright: reportMissingImports=false
+# (backend/ is added to sys.path below, which the editor cannot see)
+
 """Create demo accounts: 1 admin, 1 staff per office, and one student account per Registrar student.
 
 Run from the project root, AFTER syncing students (python backend/registrar_client.py):
