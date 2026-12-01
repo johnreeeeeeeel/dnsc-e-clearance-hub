@@ -1,0 +1,76 @@
+// Shared by staff.html and admin.html: clearance table, sign off / hold, slip verification.
+const OFFICE_NAMES = { REGISTRAR: "Registrar", LIBRARY: "Library", ACCOUNTING: "Accounting", STUDENT_AFFAIRS: "Student Affairs" };
+const state = { page: 1, size: 20 };
+const officeSel = $("#f-office"), statusSel = $("#f-status");
+const showError = (m) => { $("#error").textContent = m || ""; };
+if (me.role === "staff") $("#heading").textContent = "Clearance - " + (OFFICE_NAMES[me.office] || me.office);
+
+async function load(page = 1) {
+  state.page = page;
+  const q = new URLSearchParams({ page, size: state.size });
+  if (officeSel && officeSel.value) q.set("office", officeSel.value);
+  if (statusSel.value) q.set("status", statusSel.value);
+  try {
+    const r = await api("/clearance?" + q);
+    showError("");
+    $("#rows").replaceChildren(...r.data.map(row));
+    $("#empty").hidden = r.data.length > 0;
+    pager($("#pager"), r, load);
+  } catch (ex) { showError(ex.message); }
+}
+
+function row(r) {
+  const isHold = r.status === "HOLD";
+  return h("tr", {},
+    h("td", {}, h("strong", {}, r.name), h("br"), r.student_id),
+    h("td", {}, OFFICE_NAMES[r.office]),
+    h("td", {}, badge(r.status)),
+    h("td", {}, r.reason),
+    h("td", {}, fmtDate(r.updated_at), r.updated_by ? h("br") : null, r.updated_by || ""),
+    h("td", {}, h("button", { class: "small" + (isHold ? "" : " danger"), onclick: () => openAction(r) },
+      isHold ? "Sign off" : "Place hold")));
+}
+
+// ---- sign off / hold dialog
+const dlg = $("#dlg");
+let pending = null;
+function openAction(r) {
+  const hold = r.status === "CLEARED";                       // a cleared office can be put on hold, and the reverse
+  pending = { r, hold };
+  $("#dlg-title").textContent = (hold ? "Place hold: " : "Sign off: ") + r.name + " (" + OFFICE_NAMES[r.office] + ")";
+  $("#dlg-label").textContent = hold ? "Reason for the hold (3 to 200 characters)" : "Note (optional)";
+  $("#dlg-ok").textContent = hold ? "Place hold" : "Sign off";
+  $("#dlg-ok").className = hold ? "danger" : "";
+  $("#dlg-text").value = ""; $("#dlg-error").textContent = "";
+  dlg.showModal();
+}
+$("#dlg-cancel").addEventListener("click", () => dlg.close());
+$("#dlg-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const { r, hold } = pending, text = $("#dlg-text").value.trim();
+  if (hold && text.length < 3) { $("#dlg-error").textContent = "Enter a reason of at least 3 characters."; return; }
+  try {
+    await api(`/clearance/${r.student_id}/${r.office}/${hold ? "hold" : "signoff"}`,
+      { method: "POST", body: hold ? { reason: text } : { note: text } });
+    dlg.close();
+    load(state.page);
+  } catch (ex) { $("#dlg-error").textContent = ex.message; }
+});
+
+// ---- slip verification
+$("#verify-btn").addEventListener("click", async () => {
+  const out = $("#verify-out"), token = $("#slip-token").value.trim();
+  if (!token) { out.replaceChildren(h("div", { class: "error" }, "Paste the slip token first.")); return; }
+  try {
+    const r = await api("/slip/verify", { method: "POST", body: { token } });
+    out.replaceChildren(r.valid
+      ? h("div", { class: "card banner CLEARED" }, h("strong", {}, "Valid slip"),
+          h("p", {}, `${r.name} (${r.student_id}) - ${r.program}, year ${r.year_level}`),
+          h("p", {}, "Expires " + fmtDate(r.expires_at)))
+      : h("div", { class: "card banner HOLD" }, h("strong", {}, "Not valid"), h("p", {}, r.message)));
+  } catch (ex) { out.replaceChildren(h("div", { class: "error" }, ex.message)); }
+});
+
+if (officeSel) officeSel.addEventListener("change", () => load(1));
+statusSel.addEventListener("change", () => load(1));
+load(1);
