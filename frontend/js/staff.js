@@ -2,7 +2,7 @@
 const OFFICE_NAMES = { REGISTRAR: "Registrar", LIBRARY: "Library", ACCOUNTING: "Accounting", STUDENT_AFFAIRS: "Student Affairs" };
 const state = { page: 1, size: 20 };
 const officeSel = $("#f-office"), statusSel = $("#f-status");
-const showError = (m) => { $("#error").textContent = m || ""; };
+const showError = (m) => { $("#general-error").textContent = m || ""; };
 if (me.role === "staff") $("#heading").textContent = "Clearance - " + (OFFICE_NAMES[me.office] || me.office);
 
 async function load(page = 1) {
@@ -27,19 +27,18 @@ function row(r) {
     h("td", {}, badge(r.status)),
     h("td", {}, r.reason),
     h("td", {}, fmtDate(r.updated_at), r.updated_by ? h("br") : null, r.updated_by || ""),
-    h("td", {}, h("button", { class: "small" + (isHold ? "" : " danger"), onclick: () => openAction(r) },
-      isHold ? "Sign off" : "Place hold")));
+    h("td", {}, h("button", { class: "btn btn-sm " + (isHold ? "btn-primary" : "btn-danger"), onclick: () => openAction(r) }, h("i", { class: isHold ? "fa-solid fa-check" : "fa-solid fa-ban" }), isHold ? " Clear" : " Hold")));
 }
 
 // ---- sign off / hold dialog
 const dlg = $("#dlg");
 let pending = null;
 function openAction(r) {
-  const hold = r.status === "CLEARED";                       // a cleared office can be put on hold, and the reverse
+  const hold = r.status === "CLEARED";                     
   pending = { r, hold };
-  $("#dlg-title").textContent = (hold ? "Place hold: " : "Sign off: ") + r.name + " (" + OFFICE_NAMES[r.office] + ")";
+  $("#dlg-title").textContent = (hold ? "Hold: " : "Clear: ") + r.name + " (" + OFFICE_NAMES[r.office] + ")";
   $("#dlg-label").textContent = hold ? "Reason for the hold (3 to 200 characters)" : "Note (optional)";
-  $("#dlg-ok").textContent = hold ? "Place hold" : "Sign off";
+  $("#dlg-ok").textContent = hold ? "Hold" : "Clear";
   $("#dlg-ok").className = hold ? "danger" : "";
   $("#dlg-text").value = ""; $("#dlg-error").textContent = "";
   dlg.showModal();
@@ -74,3 +73,23 @@ $("#verify-btn").addEventListener("click", async () => {
 if (officeSel) officeSel.addEventListener("change", () => load(1));
 statusSel.addEventListener("change", () => load(1));
 load(1);
+
+// ---- staff only: tab switching and the "Enter code instead" dialog (admin.js does this for admins)
+if (me.role === "staff") {
+  document.querySelectorAll("[data-tab]").forEach(btn => btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-tab]").forEach(b => {
+      const on = b === btn;
+      b.setAttribute("aria-selected", on);
+      $("#tab-" + b.dataset.tab).hidden = !on;
+    });
+  }));
+
+  const codeDlg = $("#code-dlg");
+  $("#code-btn").addEventListener("click", () => {
+    $("#slip-token").value = "";
+    codeDlg.showModal();
+    $("#slip-token").focus();
+  });
+  $("#code-cancel").addEventListener("click", () => codeDlg.close());
+  $("#verify-btn").addEventListener("click", () => codeDlg.close());
+}

@@ -4,16 +4,19 @@
 (() => {
   const btn = $("#scan-btn"), video = $("#scan-video"), camSel = $("#scan-camera");
   if (!btn || !video || !camSel) return;
+  const out = $("#verify-out"), rescan = $("#rescan-btn"), codeBtn = $("#code-btn");
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   const JSQR_SOURCES = ["js/jsQR.min.js",
     "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js",
     "https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"];
   const CAMERA_KEY = "scanCamera";
-  let detector = null, stream = null, frame = null, busy = false, run = 0;
+  const LABEL_OFF = '<i class="fa-solid fa-camera"></i> Scan with camera';
+  const LABEL_ON = '<i class="fa-solid fa-video-slash"></i> Stop camera';
+  let detector = null, stream = null, frame = null, busy = false, run = 0, starting = false;
   try { if ("BarcodeDetector" in window) detector = new BarcodeDetector({ formats: ["qr_code"] }); } catch { detector = null; }
 
-  const say = (msg) => $("#verify-out").replaceChildren(h("div", { class: "error" }, msg));
+  const say = (msg) => out.replaceChildren(h("div", { class: "error" }, msg));
   const savedCamera = () => { try { return sessionStorage.getItem(CAMERA_KEY); } catch { return null; } };
   const saveCamera = (id) => { try { sessionStorage.setItem(CAMERA_KEY, id); } catch { /* ignore */ } };
 
@@ -47,7 +50,7 @@
     stopTracks();
     video.hidden = true;
     camSel.hidden = true;
-    btn.textContent = "Scan with camera";
+    btn.innerHTML = LABEL_OFF;
   }
 
   // Open one camera (deviceId) or the default rear camera (no deviceId).
@@ -100,28 +103,31 @@
   }
 
   async function start() {
+    if (stream || starting) return;                 // already on or opening: do nothing
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
-      return say("This browser cannot use the camera here. Use https:// or http://localhost, or paste the token.");
+      return say("This browser cannot use the camera here. Use https:// or http://localhost, or enter the code.");
+    starting = true;
     btn.disabled = true;
-    const ok = await ensureDecoder();
-    if (!ok) {
-      btn.disabled = false;
-      return say("The QR decoder could not be loaded. Save jsQR.min.js into your js/ folder, or paste the token.");
-    }
     try {
-      try { await openStream(savedCamera()); }      // the camera chosen earlier, if any
-      catch { await openStream(null); }              // it is gone: use the default camera
-      await fillCameras();
-      video.hidden = false;
-      btn.textContent = "Stop camera";
-      $("#verify-out").replaceChildren();
-      busy = false;
-      tick(++run);
-    } catch {
-      stop();
-      say("Cannot open the camera. Allow camera access in the browser, or paste the token instead.");
+      if (!(await ensureDecoder()))
+        return say("The QR decoder could not be loaded. Save jsQR.min.js into your js/ folder, or enter the code.");
+      try {
+        try { await openStream(savedCamera()); }    // the camera chosen earlier, if any
+        catch { await openStream(null); }            // it is gone: use the default camera
+        await fillCameras();
+        video.hidden = false;
+        btn.innerHTML = LABEL_ON;
+        out.replaceChildren();
+        busy = false;
+        tick(++run);
+      } catch {
+        stop();
+        say("Cannot open the camera. Allow camera access in the browser, or enter the code instead.");
+      }
+    } finally {
+      btn.disabled = false;
+      starting = false;
     }
-    btn.disabled = false;
   }
 
   camSel.addEventListener("change", async () => {
@@ -136,11 +142,32 @@
       tick(id);
     } catch {
       stop();
-      say("Cannot open that camera. Pick another one or paste the token.");
+      say("Cannot open that camera. Pick another one or enter the code.");
     }
   });
 
   btn.addEventListener("click", () => (stream ? stop() : start()));
-  document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", stop));   // admin tabs
+
+  // "Scan again": visible only while a result is on screen
+  if (rescan) {
+    new MutationObserver(() => { rescan.hidden = !out.hasChildNodes(); })
+      .observe(out, { childList: true });
+    rescan.addEventListener("click", () => {
+      $("#slip-token").value = "";
+      out.replaceChildren();                         // also hides this button
+      start();
+    });
+  }
+
+  // "Enter code instead": free the camera while the dialog is open
+  if (codeBtn) codeBtn.addEventListener("click", stop);
+
+  // Admin tabs: always stop when switching, and open the camera whenever Verify is selected
+  document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => {
+    stop();
+    if (b.dataset.tab === "verify") start();
+  }));
+
   window.addEventListener("pagehide", stop);
+  window.scanner = { start, stop };                  // available to other scripts if needed
 })();

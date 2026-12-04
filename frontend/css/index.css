@@ -1,0 +1,67 @@
+/* Login Page */
+body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Montserrat", sans-serif !important;
+}
+
+.login {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+}
+
+.login .card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    width: 100%;
+    max-width: 400px;
+    padding: 1.75rem;
+    box-sizing: border-box;
+    border-radius: 18px;
+    border: none;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.12);
+}
+
+.login .card .logo {
+    max-width: 60%;
+    margin: 0 auto;
+}
+
+.login .greetings {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+}
+
+.login .greetings h5 {
+    text-align: center;
+    font-weight: 700;
+}
+
+.login .greetings p {
+    color: var(--muted);
+    text-align: center;
+}
+
+.login #form {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.login #form button[type=submit] {
+    width: 100%;
+}

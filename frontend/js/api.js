@@ -36,7 +36,7 @@ async function api(path, { method = "GET", body, raw = false } = {}) {
   try {
     res = await fetch(API + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
   } catch {
-    throw new ApiError(0, "NETWORK", "Cannot reach the server. Check that the API is running.");
+    throw new ApiError(0, "NETWORK", "Cannot reach the server. Please try again.");
   }
   if (res.status === 401 && s) logout("Your session expired. Please log in again.");
   if (!res.ok) {
@@ -73,6 +73,8 @@ function pager(el, { page, size, total }, go) {
   el.replaceChildren(
     h("span", {}, `${total} record(s), page ${page} of ${pages}`),
     h("div", {},
-      h("button", { class: "ghost small", disabled: page <= 1, onclick: () => go(page - 1) }, "Previous"),
-      h("button", { class: "ghost small", disabled: page >= pages, onclick: () => go(page + 1) }, "Next")));
-}
+      h("button", { class: "btn btn-sm btn-primary", disabled: page <= 1, onclick: () => go(page - 1) },
+        h("i", { class: "fa-solid fa-chevron-left" }), " Previous"),
+      h("button", { class: "btn btn-sm btn-primary", disabled: page >= pages, onclick: () => go(page + 1) },
+        "Next ", h("i", { class: "fa-solid fa-chevron-right" }))));
+} 

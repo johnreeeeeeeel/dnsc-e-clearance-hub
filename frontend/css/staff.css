@@ -1,0 +1,341 @@
+/* Staff Page */
+body {
+    display: block;
+}
+
+.layout {
+    padding: .5rem;
+}
+
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 28px;
+    position: fixed;
+    top: .5rem;
+    left: .5rem;
+    bottom: .5rem;
+    padding: 1rem;
+    width: 250px;
+    overflow-y: auto;
+    background: var(--dark-green);
+    border-radius: var(--r);
+    z-index: 1000;
+    transition: transform .25s ease;
+}
+
+.sidebar .logo-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.sidebar .logo {
+    max-width: 70%;
+    border-radius: var(--r);
+}
+
+.sidebar .tabs {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    border: 0;
+}
+
+.sidebar .tabs button {
+    width: 100%;
+    text-align: left;
+    padding: .65rem .85rem;
+    border: 0;
+    border-left: 3px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+    color: var(--white-ink);
+    border-radius: var(--r);
+    font-weight: 400;
+}
+
+.sidebar .tabs button:hover,
+.sidebar .tabs button:focus {
+    background-color: var(--green);
+    color: var(--white-ink);
+}
+
+.sidebar .tabs button[aria-selected="true"] {
+    background-color: var(--green);
+    color: var(--white-ink);
+    font-weight: 400;
+}
+
+.sidebar-backdrop {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    main {
+        margin-left: 0 !important;
+    }
+
+    .topbar,
+    body.sidebar-collapsed .topbar {
+        left: .5rem !important;
+    }
+
+    .sidebar,
+    body.sidebar-collapsed .sidebar {
+        width: min(280px, 85vw);
+        transform: translateX(-120%);
+    }
+
+    body.sidebar-open .sidebar,
+    body.sidebar-collapsed.sidebar-open .sidebar {
+        transform: translateX(0);
+        box-shadow: 0 0 30px rgba(0, 0, 0, .3);
+    }
+
+    .sidebar-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 999;
+        background: rgba(0, 0, 0, .45);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity .25s ease;
+    }
+
+    body.sidebar-open .sidebar-backdrop {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    section.card,
+    .card {
+        padding: 1rem;
+        height: calc(100dvh - 5.6rem);
+    }
+
+    .topbar-right .user {
+        display: none;
+    }
+
+    .pager,
+    .actions {
+        flex-wrap: wrap;
+    }
+
+    .scan-camera {
+        width: 100%;
+        max-width: 100%;
+        margin-right: 0;
+    }
+}
+
+/* Main */
+main {
+    margin-left: 268px;
+    padding-top: 4.8rem; 
+    min-width: 0;
+    transition: margin-left .25s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+body.sidebar-collapsed .sidebar {
+    transform: translateX(-120%);
+}
+
+body.sidebar-collapsed main {
+    margin-left: 0;
+}
+
+/* Topbar */
+.topbar {
+    position: fixed;
+    top: .5rem;
+    left: calc(250px + 18px + 8px);
+    right: .5rem;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .5rem;
+    background: var(--card);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, .12);
+    border: none;
+    border-radius: var(--r);
+    transition: left .25s ease;
+}
+
+body.sidebar-collapsed .topbar {
+    left: .5rem;
+}
+
+.topbar-left {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+
+.topbar-right {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-left: auto;
+}
+
+.topbar-right .user {
+    display: flex;
+    flex-direction: column;
+    text-align: right;
+    line-height: 1.2;
+    font-size: .92rem;
+}
+
+.topbar-right .user strong {
+    text-transform: uppercase;
+}
+
+.topbar-right .user p {
+    text-transform: capitalize;
+}
+
+.topbar-right button {
+    border: none;
+}
+
+.sidebar-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    color: inherit;
+}
+
+section.card,
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    height: calc(100vh - 5.8rem);
+    overflow: hidden;            
+    padding: 1.25rem;
+    background: var(--card);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, .12);
+    border: none !important;
+    border-radius: var(--r) !important;
+}
+
+section.card[hidden] {
+    display: none;
+}
+
+.card > h2,
+.card > .filters,
+.card > .empty {
+    flex-shrink: 0;
+}
+
+.card .scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+
+.pager {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
+    padding-top: .75rem;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: .92rem;
+}
+
+.pager div {
+    display: flex;
+    gap: .5rem;
+}
+
+.empty {
+    color: var(--muted);
+    padding: 1rem 0;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .93rem
+}
+
+th,
+td {
+    text-align: left;
+    padding: .5rem .6rem;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top
+}
+
+th {
+    color: var(--muted);
+    font-weight: 600;
+    white-space: nowrap
+}
+
+/* Verify tab */
+#tab-verify .scroll {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+}
+
+.card .scroll label {
+    margin-bottom: .35rem;
+}
+
+.scan-video {
+    display: block;
+    flex: 1;             
+    width: 100%;          
+    min-height: 240px;      
+    object-fit: cover;    
+    background: #000;
+    border-radius: var(--r);
+}
+
+.scan-video[hidden] {
+    display: none;
+}
+
+#tab-verify .result {
+    flex-shrink: 0;     
+    margin-top: 0;
+}
+
+.scan-camera {
+    width: auto;
+    max-width: 240px;
+    margin-right: auto;   
+}
+
+/* Bottom action bar, same idea as .pager */
+.actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: .5rem;
+    flex-shrink: 0;
+    padding-top: .75rem;
+    border-top: 1px solid var(--line);
+}

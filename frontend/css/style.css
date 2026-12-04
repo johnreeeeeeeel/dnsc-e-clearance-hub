@@ -1,40 +1,56 @@
 :root {
     --ink: #18322b;
+    --white-ink: #ffffff;
     --muted: #5d6b65;
     --bg: #f6f7f4;
-    --card: #fff;
+    --card: #ffffff;
     --line: #d9ddd5;
-    --green: #1e6b52;
-    --green-bg: #e3f1ea;
+    --dark-green: #2D443B;
+    --green: #48C441;
+    --green-hover: #2F9E29;
     --red: #b3412e;
-    --red-bg: #f8e6e2;
-    --r: 6px
+    --red-hover: #963523;
+    --r: 12px
 }
 
 * {
     box-sizing: border-box
 }
 
-body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--ink);
-    font: 16px/1.5 "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 0, 0, .25) transparent;
+}
+
+*::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, .25);
+    border-radius: 99px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+    background: rgba(0, 0, 0, .45);
 }
 
 h1,
 h2,
-h3 {
-    line-height: 1.2;
-    margin: 0 0 .5rem
+h3,
+h4,
+h5 {
+    margin: 0 !important;
 }
 
-h1 {
-    font-size: 1.6rem
-}
-
-h2 {
-    font-size: 1.2rem
+p {
+    margin:0 !important;
+    font-size: .92rem;
 }
 
 a {
@@ -42,47 +58,28 @@ a {
 }
 
 :focus-visible {
-    outline: 3px solid #7fb9a3;
+    outline: 2px solid var(--green);
     outline-offset: 2px
 }
 
-.topbar {
-    background: var(--ink);
-    color: #fff;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: .75rem 1.25rem
-}
-
-.topbar strong {
-    font-size: 1.05rem
-}
-
-.topbar span {
-    opacity: .8;
-    font-size: .9rem
-}
-
-main {
-    max-width: 1000px;
-    margin: 0 auto;
-    padding: 1.5rem 1rem 3rem
-}
-
-.card {
-    background: var(--card);
-    border: 1px solid var(--line);
+.general-error {
+    background: var(--red-bg);
+    color: var(--red);
     border-radius: var(--r);
-    padding: 1.25rem;
-    margin-bottom: 1.25rem
+    padding: .6rem .8rem;
+    margin-top: 1rem;
+    font-size: .85rem;
+    margin-top: 0;
+}
+
+.general-error:empty {
+    display: none;
 }
 
 label {
     display: block;
-    font-weight: 600;
-    margin: .9rem 0 .25rem
+    font-weight: 500;
+    font-size: .92rem
 }
 
 input,
@@ -90,10 +87,11 @@ select,
 textarea {
     width: 100%;
     font: inherit;
+    font-size: .92rem !important;
     padding: .55rem .65rem;
-    border: 1px solid #aeb6ad;
+    border: 1px solid var(--line);
     border-radius: var(--r);
-    background: #fff;
+    background: #ffffff;
     color: inherit
 }
 
@@ -102,75 +100,124 @@ textarea {
     resize: vertical
 }
 
-button {
+/* Normal Buttons */
+.btn {
     font: inherit;
     cursor: pointer;
-    border-radius: var(--r);
-    border: 1px solid var(--green);
-    background: var(--green);
-    color: #fff;
-    padding: .5rem .95rem
+    border-radius: var(--r) !important;
+    padding: .55rem .65rem !important;
 }
 
-button.ghost {
+.btn:disabled {
+    opacity: .5;
+    cursor: not-allowed
+}
+
+.btn.ghost {
     background: transparent;
     color: inherit;
     border-color: currentColor
 }
 
-.topbar button.ghost {
-    color: #fff
+.btn.primary-btn {
+    background: var(--green) !important;
+    border-color: var(--green) !important;
+    color: #ffffff !important;
+    font-weight: 500 !important;
+    transition: all 0.2s ease;
 }
 
-button.danger {
-    background: var(--red);
-    border-color: var(--red)
-}
-
-button.small {
-    padding: .25rem .6rem;
-    font-size: .9rem
-}
-
-button:disabled {
+.btn.btn-primary:disabled {
+    background: var(--green);
+    border-color: var(--green);
+    color: #fff;
     opacity: .5;
-    cursor: not-allowed
 }
 
-.error {
-    background: var(--red-bg);
-    color: var(--red);
-    border-radius: var(--r);
-    padding: .6rem .8rem;
-    margin-top: 1rem
+.btn.primary-btn:hover:not(:disabled),
+.btn.primary-btn:focus:not(:disabled),
+.btn.primary-btn:active:not(:disabled) {
+    background: var(--green-hover) !important;
+    border-color: var(--green-hover) !important;
 }
 
-.error:empty {
-    display: none
+.btn.danger {
+    background: var(--red) !important;
+    border-color: var(--red) !important;
 }
 
-.login {
-    max-width: 400px;
-    margin: 8vh auto 0;
-    padding: 0 1rem
+.btn.btn-danger:disabled {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+    opacity: .5;
 }
 
-.login .card {
-    padding: 1.75rem
+.btn.danger:hover:not(:disabled),
+.btn.danger:focus:not(:disabled),
+.btn.danger:active:not(:disabled) {
+    background: var(--red-hover) !important;
+    border-color: var(--red-hover) !important;
 }
 
-.login p.hint {
-    color: var(--muted);
-    margin: .25rem 0 0;
-    font-size: .92rem
+/* Small Buttons */
+.btn-sm {
+    font: inherit;
+    cursor: pointer;
+    border-radius: var(--r) !important;
+    padding: .35rem .65rem !important;
 }
 
-.login button[type=submit] {
-    width: 100%;
-    margin-top: 1.25rem;
-    padding: .7rem
+.btn-sm:disabled {
+    opacity: .5;
+    cursor: not-allowed;
 }
 
+.btn-sm.ghost {
+    background: transparent;
+    color: inherit;
+    border-color: currentColor
+}
+
+.btn-sm.btn-primary {
+    background: var(--green);
+    border-color: var(--green);
+}
+
+.btn-sm.btn-primary:disabled {
+    background: var(--green);
+    border-color: var(--green);
+    color: #fff;
+    opacity: .5;
+}
+
+.btn-sm.btn-primary:hover:not(:disabled),
+.btn-sm.btn-primary:focus:not(:disabled),
+.btn-sm.btn-primary:active:not(:disabled) {
+    background: var(--green-hover);
+    border-color: var(--green-hover);
+}
+
+.btn-sm.btn-danger {
+    background: var(--red);
+    border-color: var(--red);
+}
+
+.btn-sm.btn-danger:disabled {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+    opacity: .5;
+}
+
+.btn-sm.btn-danger:hover:not(:disabled),
+.btn-sm.btn-danger:focus:not(:disabled),
+.btn-sm.btn-danger:active:not(:disabled) {
+    background: var(--red-hover);
+    border-color: var(--red-hover);
+}
+
+/* Status Badges */
 .badge {
     display: inline-block;
     padding: .1rem .6rem;
@@ -189,6 +236,8 @@ button:disabled {
     color: var(--red)
 }
 
+
+/* Status Banner */
 .banner {
     border-left: 6px solid;
     padding: 1rem 1.25rem
@@ -211,6 +260,18 @@ button:disabled {
 .banner p {
     margin: .25rem 0 0
 }
+
+
+
+
+
+
+
+
+
+
+
+
 
 .offices {
     list-style: none;
@@ -274,48 +335,23 @@ button:disabled {
     margin-top: 0
 }
 
-.scroll {
-    overflow-x: auto
-}
 
-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: .93rem
-}
 
-th,
-td {
-    text-align: left;
-    padding: .5rem .6rem;
-    border-bottom: 1px solid var(--line);
-    vertical-align: top
-}
 
-th {
-    color: var(--muted);
-    font-weight: 600;
-    white-space: nowrap
-}
 
-.pager {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: .75rem;
-    color: var(--muted);
-    font-size: .92rem
-}
 
-.pager div {
-    display: flex;
-    gap: .5rem
-}
 
-.empty {
-    color: var(--muted);
-    padding: 1rem 0
-}
+
+
+
+
+
+
+
+
+
+
+
 
 dialog {
     border: 1px solid var(--line);
@@ -342,14 +378,4 @@ dialog::backdrop {
     margin: .75rem 0;
     background: #fff;
     border: 1px solid var(--line)
-}
-
-.result {
-    margin-top: .75rem
-}
-
-@media(max-width:600px) {
-    .topbar {
-        flex-wrap: wrap
-    }
 }

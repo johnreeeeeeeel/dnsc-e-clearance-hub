@@ -4,103 +4,192 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Admin dashboard - DNSC e-Clearance Hub</title>
+    <title>Admin Dashboard | DNSC e-Clearance</title>
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/staff.css">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.min.js" integrity="sha384-G/EV+4j2dNv+tEPo3++6LCgdCROaejBqfUeNjuKAiuXbjrxilcCdDz6ZAVfHWe1Y" crossorigin="anonymous"></script>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap" rel="stylesheet">
+
+    <link rel="shortcut icon" href="assets/images/dnsc-e-clearance-logo-solo.ico" type="image/x-icon">
 </head>
 
 <body>
-    <div class="topbar" id="topbar"></div>
-    <main>
-        <div id="error" class="error" role="alert"></div>
-        <div class="tabs" role="tablist">
-            <button role="tab" data-tab="clearance" aria-selected="true">Clearance</button>
-            <button role="tab" data-tab="verify" aria-selected="false">Verify slip</button>
-            <button role="tab" data-tab="audit" aria-selected="false">Audit log</button>
-            <button role="tab" data-tab="rejects" aria-selected="false">Import rejects</button>
-            <button role="tab" data-tab="reports" aria-selected="false">Reports</button>
-        </div>
-        <section id="tab-clearance" class="card">
-            <h2>Clearance</h2>
-            <div class="filters">
-                <div><label for="f-office">Office</label>
-                    <select id="f-office">
-                        <option value="">All offices</option>
-                        <option value="REGISTRAR">Registrar</option>
-                        <option value="LIBRARY">Library</option>
-                        <option value="ACCOUNTING">Accounting</option>
-                        <option value="STUDENT_AFFAIRS">Student Affairs</option>
-                    </select>
+    <div class="layout">
+        <aside id="sidebar" class="sidebar" aria-label="Admin navigation">
+            <div class="logo-container">
+                <img src="assets/images/dnsc-e-clearance-logo-w-bg.png" alt="Reload" class="logo">
+            </div>
+
+            <div class="tabs" role="tablist" aria-orientation="vertical">
+                <button class="btn" role="tab" data-tab="clearance" aria-selected="true">
+                    <i class="fa-solid fa-file-lines"></i>
+                    Clearance
+                </button>
+                <button class="btn" role="tab" data-tab="verify" aria-selected="false">
+                    <i class="fa-solid fa-check"></i>
+                    Verify slip
+                </button>
+                <button class="btn" role="tab" data-tab="audit" aria-selected="false">
+                    <i class="fa-solid fa-pen"></i>
+                    Audit log
+                </button>
+                <button class="btn" role="tab" data-tab="rejects" aria-selected="false">
+                    <i class="fa-solid fa-exclamation-triangle"></i>
+                    Import rejects
+                </button>
+                <button class="btn" role="tab" data-tab="reports" aria-selected="false">
+                    <i class="fa-solid fa-chart-bar"></i>
+                    Reports
+                </button>
+            </div>
+        </aside>
+        <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+        <main>
+            <div class="topbar" id="topbar">
+                <div class="topbar-left">
+                    <button type="button" class="sidebar-toggle" id="sidebar-toggle" aria-label="Toggle sidebar" aria-controls="sidebar">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
                 </div>
-                <div><label for="f-status">Status</label>
-                    <select id="f-status">
-                        <option value="">All</option>
-                        <option>HOLD</option>
-                        <option>CLEARED</option>
-                    </select>
+
+                <div class="topbar-right">
+                    <span class="user">
+                        <strong id="username"></strong>
+                        <p id="user-role"></p>
+                    </span>
+
+                    <button type="button" class="btn ghost" id="logout-btn">
+                        <i class="fa-solid fa-circle-user fa-xl"></i>
+                    </button>
                 </div>
             </div>
-            <div class="scroll">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Student</th>
-                            <th>Office</th>
-                            <th>Status</th>
-                            <th>Reason</th>
-                            <th>Updated</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody id="rows"></tbody>
-                </table>
-            </div>
-            <div class="empty" id="empty" hidden>No records match these filters.</div>
-            <div class="pager" id="pager"></div>
-        </section>
-        <section id="tab-verify" hidden>
-            <div class="card">
+            
+            <div id="general-error" class="general-error" role="alert"></div>
+
+            <section id="tab-clearance" class="card">
+                <h2>Clearance</h2>
+                <div class="filters">
+                    <div><label for="f-office">Office</label>
+                        <select id="f-office">
+                            <option value="">All offices</option>
+                            <option value="REGISTRAR">Registrar</option>
+                            <option value="LIBRARY">Library</option>
+                            <option value="ACCOUNTING">Accounting</option>
+                            <option value="STUDENT_AFFAIRS">Student Affairs</option>
+                        </select>
+                    </div>
+                    <div><label for="f-status">Status</label>
+                        <select id="f-status">
+                            <option value="">All</option>
+                            <option>HOLD</option>
+                            <option>CLEARED</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Student</th>
+                                <th>Office</th>
+                                <th>Status</th>
+                                <th>Reason</th>
+                                <th>Updated</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="rows"></tbody>
+                    </table>
+                </div>
+                <div class="empty" id="empty" hidden>No records match these filters.</div>
+                <div class="pager" id="pager"></div>
+            </section>
+
+            <section class="card" id="tab-verify" hidden>
                 <h2>Verify a clearance slip</h2>
-                <label for="slip-token">Slip token (from the student's QR code)</label>
-                <textarea id="slip-token" spellcheck="false"></textarea>
-                <div class="row-end"><select id="scan-camera" aria-label="Camera" hidden style="width:auto;max-width:240px"></select><button type="button" class="ghost" id="scan-btn">Scan with camera</button><button id="verify-btn">Verify slip</button></div>
-            <video id="scan-video" playsinline muted hidden style="width:100%;max-width:360px;margin-top:.75rem;border-radius:6px"></video>
-                <div id="verify-out" class="result"></div>
-            </div>
-        </section>
-        <section id="tab-audit" class="card" hidden>
-            <h2>Audit log</h2>
-            <div id="audit-box"></div>
-        </section>
-        <section id="tab-rejects" class="card" hidden>
-            <h2>Import rejects</h2>
-            <div class="filters">
-                <div><label for="rej-source">Source</label>
-                    <select id="rej-source">
-                        <option value="">All</option>
-                        <option>library</option>
-                        <option>accounting</option>
-                        <option>registrar</option>
-                    </select>
+
+                <div class="scroll">
+                    <video id="scan-video" class="scan-video" playsinline muted hidden></video>
+                    <div id="verify-out" class="result"></div>
                 </div>
+
+                <div class="actions">
+                    <select id="scan-camera" class="scan-camera" aria-label="Camera" hidden></select>
+                    <button type="button" class="btn btn-sm btn-primary" id="rescan-btn" hidden>
+                        <i class="fa-solid fa-rotate-right"></i> Scan again
+                    </button>
+                    <button type="button" class="btn btn-sm ghost" id="scan-btn">
+                        <i class="fa-solid fa-camera"></i> Scan with camera
+                    </button>
+                    <button type="button" class="btn btn-sm btn-primary" id="code-btn">
+                        <i class="fa-solid fa-keyboard"></i> Enter code instead
+                    </button>
+                </div>
+            </section>
+
+            <section id="tab-audit" class="card" hidden>
+                <h2>Audit log</h2>
+                <div class="scroll" id="audit-box"></div>
+                <div class="pager" id="audit-pager"></div>
+            </section>
+
+            <section id="tab-rejects" class="card" hidden>
+                <h2>Import rejects</h2>
+                <div class="filters">
+                    <div><label for="rej-source">Source</label>
+                        <select id="rej-source">
+                            <option value="">All</option>
+                            <option>library</option>
+                            <option>accounting</option>
+                            <option>registrar</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="scroll" id="rejects-box"></div>
+                <div class="pager" id="rejects-pager"></div>
+            </section>
+
+            <section id="tab-reports" class="card" hidden>
+                <h2>Download clearance report</h2>
+                <p>Student IDs are masked in every report.</p>
+                <div class="row-end" style="justify-content:flex-start">
+                    <button class="btn btn-sm btn-primary" data-fmt="csv">CSV</button>
+                    <button class="btn btn-sm btn-primary" data-fmt="json">JSON</button>
+                    <button class="btn btn-sm btn-primary" data-fmt="xml">XML</button>
+                </div>
+                <div id="report-out" class="result"></div>
+            </section>
+        </main>
+    </div>
+
+    <dialog id="code-dlg">
+        <div>
+            <h2>Enter slip code</h2>
+            <label for="slip-token">Slip token (from the student's QR code)</label>
+            <textarea id="slip-token" spellcheck="false"></textarea>
+            <div class="row-end">
+                <button type="button" class="btn btn-sm ghost" id="code-cancel">Cancel</button>
+                <button type="button" class="btn btn-sm btn-primary" id="verify-btn">
+                    <i class="fa-solid fa-check"></i> Verify slip
+                </button>
             </div>
-            <div id="rejects-box"></div>
-        </section>
-        <section id="tab-reports" class="card" hidden>
-            <h2>Download clearance report</h2>
-            <p>Student IDs are masked in every report.</p>
-            <div class="row-end" style="justify-content:flex-start">
-                <button data-fmt="csv">CSV</button><button data-fmt="json">JSON</button><button
-                    data-fmt="xml">XML</button>
-            </div>
-            <div id="report-out" class="result"></div>
-        </section>
-    </main>
+        </div>
+    </dialog>
+
     <dialog id="dlg">
         <form id="dlg-form">
             <h2 id="dlg-title"></h2>
             <label for="dlg-text" id="dlg-label"></label>
             <textarea id="dlg-text" maxlength="200"></textarea>
-            <div id="dlg-error" class="error" role="alert"></div>
+            <div id="dlg-error" class="general-error" role="alert"></div>
             <div class="row-end">
                 <button type="button" class="ghost" id="dlg-cancel">Cancel</button>
                 <button type="submit" id="dlg-ok">Confirm</button>
@@ -108,10 +197,16 @@
         </form>
     </dialog>
     <script src="js/api.js"></script>
-    <script>const me = requireRole("admin"); header("DNSC e-Clearance Hub - Admin", me);</script>
+    <script>
+        const me = requireRole("admin");
+        document.getElementById("username").textContent = me.username;
+        document.getElementById("user-role").textContent = me.role;
+        document.getElementById("logout-btn").addEventListener("click", () => logout());
+    </script>
     <script src="js/staff.js"></script>
     <script src="js/scanner.js"></script>
     <script src="js/admin.js"></script>
+    <script src="js/sidebar.js"></script>
 </body>
 
 </html>

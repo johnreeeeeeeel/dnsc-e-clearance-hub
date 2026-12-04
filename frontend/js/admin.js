@@ -1,29 +1,43 @@
 // Admin-only tabs: audit log, import rejects, report downloads.
 const loaded = new Set();
-const paged = (box, path, cols, extra = "") => async function go(page = 1) {
+const paged = (box, pagerEl, path, cols, extra = () => "") => async function go(page = 1) {
   try {
     const r = await api(`${path}?page=${page}&size=20${extra()}`);
-    const pg = h("div", { class: "pager" });
     box.replaceChildren(
       r.data.length
-        ? h("div", { class: "scroll" }, h("table", {},
+        ? h("table", {},
             h("thead", {}, h("tr", {}, cols.map(c => h("th", {}, c[0])))),
-            h("tbody", {}, r.data.map(row => h("tr", {}, cols.map(c => h("td", {}, c[1](row))))))))
-        : h("div", { class: "empty" }, "Nothing to show yet."), pg);
-    pager(pg, r, go);
+            h("tbody", {}, r.data.map(row => h("tr", {}, cols.map(c => h("td", {}, c[1](row)))))))
+        : h("div", { class: "empty" }, "Nothing to show yet."));
+    pager(pagerEl, r, go);
   } catch (ex) { box.replaceChildren(h("div", { class: "error" }, ex.message)); }
 };
 
-const auditGo = paged($("#audit-box"), "/audit-log", [
+const auditGo = paged($("#audit-box"), $("#audit-pager"), "/audit-log", [
   ["When", r => fmtDate(r.when)], ["Who", r => r.who], ["Action", r => r.action],
-  ["Student", r => r.student_id || "-"], ["Office", r => r.office || "-"], ["Detail", r => r.detail || ""]], () => "");
-const rejectGo = paged($("#rejects-box"), "/imports/rejects", [
+  ["Student", r => r.student_id || "-"], ["Office", r => r.office || "-"], ["Detail", r => r.detail || ""]]);
+
+const rejectGo = paged($("#rejects-box"), $("#rejects-pager"), "/imports/rejects", [
   ["Logged", r => fmtDate(r.logged_at)], ["Source", r => r.source], ["File", r => r.source_file],
   ["Position", r => r.position], ["Student", r => r.student_id || "-"], ["Reasons", r => r.reasons.join(", ")]],
   () => $("#rej-source").value ? "&source=" + $("#rej-source").value : "");
 $("#rej-source").addEventListener("change", () => rejectGo(1));
 
-const starters = { audit: () => auditGo(1), rejects: () => rejectGo(1) };
+// ---- verify tab: camera opens by default, "Enter code instead" uses a dialog
+const codeDlg = $("#code-dlg");
+$("#code-btn").addEventListener("click", () => {
+  $("#slip-token").value = "";
+  codeDlg.showModal();
+  $("#slip-token").focus();
+});
+$("#code-cancel").addEventListener("click", () => codeDlg.close());
+$("#verify-btn").addEventListener("click", () => codeDlg.close());   // result shows in #verify-out
+
+const starters = {
+  audit: () => auditGo(1),
+  rejects: () => rejectGo(1),
+};
+
 document.querySelectorAll("[data-tab]").forEach(btn => btn.addEventListener("click", () => {
   document.querySelectorAll("[data-tab]").forEach(b => {
     const on = b === btn;

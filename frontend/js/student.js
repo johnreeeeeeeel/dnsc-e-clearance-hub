@@ -1,9 +1,11 @@
 // Student dashboard: shows own clearance status, deadline, offices and the QR slip.
 const me = requireRole("student");
-header("DNSC e-Clearance Hub", me);
+$("#username").textContent = me.username;
+$("#user-role").textContent = me.role;
+$("#logout-btn").addEventListener("click", () => logout());
 
 function show(d) {
-  $("#overall").replaceChildren(h("div", { class: "card banner " + d.overall },
+  $("#overall").replaceChildren(h("div", { class: "banner " + d.overall },
     h("h1", {}, d.overall === "CLEARED" ? "You are cleared" : "You are on hold"),
     h("p", {}, d.name + " - " + d.program + ", year " + d.year_level),
     h("p", {}, d.overall_reason)));
@@ -33,7 +35,7 @@ $("#slip-btn").addEventListener("click", async () => {
     const img = h("img", { alt: "QR code of your clearance slip", src: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s.qr_svg) });
     out.replaceChildren(img, h("p", {}, `Valid for ${Math.round(s.expires_in / 86400)} days.`));
   } catch (ex) {
-    out.replaceChildren(h("div", { class: "error" }, ex.message));
+    out.replaceChildren(h("div", { class: "general-error" }, ex.message));
   }
   btn.disabled = false;
 });
