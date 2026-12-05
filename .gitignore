@@ -5,4 +5,5 @@ archive/*
 !logs/.gitkeep
 !archive/.gitkeep
 __pycache__/
+vendor/
 venv/
