@@ -67,6 +67,9 @@ This downloads Philippine holidays from [date.nager.at](https://date.nager.at/) 
 ```powershell
 python backend\holidays.py
 ```
+```powershell
+python -c "import sys; sys.path.insert(0,'backend'); import db,holidays; print(holidays.deadline_info(db.get_conn()))"
+```
 
 It prints the deadline as JSON.
 
