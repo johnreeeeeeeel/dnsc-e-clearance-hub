@@ -145,6 +145,4 @@ Visit:
 |---|---|
 | `2024-45481` | `Student@123**` |
 
-All students use the same password. Their username is their student ID.
-
 ---
