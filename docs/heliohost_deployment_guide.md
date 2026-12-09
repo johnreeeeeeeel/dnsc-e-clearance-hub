@@ -222,13 +222,16 @@ AddHandler cgi-script .py
 `hub/flask.wsgi`:
 
 ```python
-import os, sys
+import os, sys, importlib, traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", "dnsc-hub"))
-sys.path.insert(0, os.path.join(ROOT, "vendor"))
+VEND = os.path.join(ROOT, "vendor")
+sys.path.insert(0, VEND)
 sys.path.insert(0, os.path.join(ROOT, "backend"))
-from app import create_app
-application = create_app()
+
+# Forget any stale import listing of the vendor folder
+sys.path_importer_cache.pop(VEND, None)
+importlib.invalidate_caches()
 ```
 
 This finds `dnsc-hub` beside `hub`, so no absolute path is needed.

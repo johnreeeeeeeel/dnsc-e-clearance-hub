@@ -59,7 +59,7 @@ $("#dlg-form").addEventListener("submit", async (e) => {
 // ---- slip verification
 $("#verify-btn").addEventListener("click", async () => {
   const out = $("#verify-out"), token = $("#slip-token").value.trim();
-  if (!token) { out.replaceChildren(h("div", { class: "error" }, "Paste the slip token first.")); return; }
+  if (!token) { out.replaceChildren(h("div", { class: "error" }, "Enter the short code or paste the slip token first.")); return; }
   try {
     const r = await api("/slip/verify", { method: "POST", body: { token } });
     out.replaceChildren(r.valid

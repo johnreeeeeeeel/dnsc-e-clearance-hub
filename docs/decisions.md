@@ -1,9 +1,5 @@
 # Team Decisions
 
-Project: DNSC e-Clearance Hub (IT312 Final Project, Track A, group of 5)
-Repository: https://github.com/johnreeeeeeeel/dnsc-e-clearance-hub
-Last updated: 2026-11-28
-
 ## 1. Roles
 
 | Member | Role | Requirements |
@@ -44,24 +40,3 @@ Last updated: 2026-11-28
 | 24 | Demo accounts | `admin1`, `registrar1`, `librarian1`, `cashier1`, `osa1`, and one student account per student ID, all with the `DEMO_PASSWORD` from `.env` | Demo only; never committed |
 | 25 | Secrets | Only in `.env`, never committed. `.env.example` has placeholders. | -10 points if a secret is in Git history |
 | 26 | HTTPS | Required when deployed; local demo runs on HTTP | R13 |
-
-## 3. Working agreements
-
-- Each member works only on their own files and commits their own code (Git history is checked; a member with no commits in their role gets 0 for the individual score).
-- One branch per person or task (for example `feature/api-slip`); merge with a pull request that another member reviews.
-- Commit small and often, with clear messages such as `Add Registrar client retry on 503`.
-- Never commit `.env`, a key, a password, `hub.db`, logs or archived files.
-- All tests must pass before merging: `python -m unittest discover -s backend\tests -v`.
-- Starter files are signed byte for byte. `.gitattributes` keeps them unchanged (no CRLF conversion).
-- Weekly check-in led by the project lead until the code freeze in Week 17.
-
-## 4. Open items
-
-| Item | Owner | Due |
-|---|---|---|
-| Copy the original starter files to a separate test-data folder before the automation script starts moving files out of `drop_folder/` | Joviet | Before running the script on real files |
-| Draw the real architecture diagram for the final PDF | Feby | Week 17 |
-| Confirm the QR image is drawn on the server (`pip install qrcode`) or in the browser | Mike, Jhon Rex | Week 17 |
-| Set the real clearance start date | Joviet | Before the demo |
-| Split the 30 raters among members and start the rater list | All | Week 16 |
-| Write `test_report.md` from the test results | Jhon Rex | Week 17 |

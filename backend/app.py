@@ -11,7 +11,7 @@ Endpoints
     GET  /api/v1/audit-log                                    admin
     GET  /api/v1/imports/rejects                              admin
     GET  /api/v1/me/slip                                      student (only when fully cleared)
-    POST /api/v1/slip/verify                                  staff, admin
+    POST /api/v1/slip/verify                                  staff, admin (token or short code)
     GET  /api/v1/reports/clearance?format=csv|json|xml        admin (masked IDs)
 Run:  python backend/app.py      (needs HUB_SECRET_KEY in .env)
 Spec: docs/api_spec.md
@@ -21,6 +21,7 @@ import json
 import os
 import re
 import sys
+import time
 from datetime import datetime
 
 from flask import Flask, g, jsonify, request
@@ -61,6 +62,12 @@ def create_app(db_path=None, secret=None, cors_origins=None, throttle=None):
         o.strip() for o in config.get("CORS_ORIGINS", "http://127.0.0.1:5500,http://localhost:5500").split(",") if o.strip()]
     app.config["THROTTLE"] = throttle or security.LoginThrottle()
     db.init_db(app.config["DB_PATH"])
+
+    # make sure the slips table exists (safe to run every start-up)
+    _c = db.get_conn(app.config["DB_PATH"])
+    slips.ensure_table(_c)
+    _c.commit()
+    _c.close()
 
     # ---------------------------------------------------------------- plumbing
     def get_db():
@@ -315,34 +322,44 @@ def create_app(db_path=None, secret=None, cors_origins=None, throttle=None):
             return error(404, "NOT_FOUND", "Student not found")
         if data["overall"] != "CLEARED":
             return error(409, "NOT_CLEARED", "Your slip is available once all four offices have cleared you")
-        token, _exp = slips.create_slip(g.user["username"], app.config["SECRET"])
+        slip = slips.issue_slip(conn, g.user["username"], app.config["SECRET"])
         try:
-            svg = slips.qr_svg(token)
+            svg = slips.qr_svg(slip["token"], slip["code"])
         except ImportError:
             return error(503, "NO_QR_LIBRARY", "QR codes are unavailable: run pip install qrcode")
-        db.add_audit(conn, g.user["username"], "SLIP_ISSUED", g.user["username"], None, None)
+        if slip["new"]:                                        # log only a newly issued slip
+            db.add_audit(conn, g.user["username"], "SLIP_ISSUED", g.user["username"], None, slip["code"])
         conn.commit()
-        return jsonify({"token": token, "qr_svg": svg, "expires_in": slips.SLIP_TTL})
+        return jsonify({"token": slip["token"], "short_code": slip["code"], "qr_svg": svg,
+                        "expires_at": datetime.fromtimestamp(slip["expires_at"], config.PH_TZ).isoformat(),
+                        "expires_in": max(0, slip["expires_at"] - int(time.time()))})
 
     @app.post(API + "/slip/verify")
     @require_roles("staff", "admin")
     def verify_slip():
         body = request.get_json(silent=True)
-        if (not isinstance(body, dict) or set(body) != {"token"} or not isinstance(body["token"], str)
-                or not 1 <= len(body["token"]) <= 1024):
-            return error(400, "BAD_INPUT", "Send JSON with exactly: token")
+        if (not isinstance(body, dict) or len(body) != 1 or not set(body) <= {"token", "code"}
+                or not isinstance(next(iter(body.values())), str)):
+            return error(400, "BAD_INPUT", "Send JSON with exactly one of: token, code")
+        token, code = body.get("token"), body.get("code")
+        if token is not None and not 1 <= len(token.strip()) <= 1024:
+            return error(400, "BAD_INPUT", "Invalid token")
+        if code is not None:
+            code = code.strip().upper()
+            if not slips.CODE_RE.match(code):
+                return error(400, "BAD_INPUT", "code must look like XXXX-XXXX-XXXX")
         try:
-            payload = slips.verify_slip(body["token"].strip(), app.config["SECRET"])
+            info = slips.verify_slip(get_db(), token.strip() if token else None, code, app.config["SECRET"])
         except security.TokenError as e:
-            return jsonify({"valid": False, "message": e.message})
-        data = clearance.student_clearance(get_db(), payload["sub"])
+            return jsonify({"valid": False, "reason": e.code, "message": e.message})
+        data = clearance.student_clearance(get_db(), info["student_id"])
         if data is None:
-            return jsonify({"valid": False, "message": "Student not found"})
+            return jsonify({"valid": False, "reason": "NOT_FOUND", "message": "Student not found"})
         if data["overall"] != "CLEARED":                       # a hold placed after the slip was issued
-            return jsonify({"valid": False, "message": "Student is no longer cleared"})
+            return jsonify({"valid": False, "reason": "NOT_CLEARED", "message": "Student is no longer cleared"})
         return jsonify({"valid": True, "student_id": data["student_id"], "name": data["name"],
                         "program": data["program"], "year_level": data["year_level"],
-                        "expires_at": datetime.fromtimestamp(payload["exp"], config.PH_TZ).isoformat()})
+                        "expires_at": datetime.fromtimestamp(info["expires_at"], config.PH_TZ).isoformat()})
 
     # ---- admin: report download (masked IDs)
     @app.get(API + "/reports/clearance")

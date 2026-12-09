@@ -1,8 +1,5 @@
 # Solution Design (R3, R4)
 
-Owner: Feby Johnrel Malbino (Project lead / architect)
-Project: DNSC e-Clearance Hub, IT312 Final Project, Track A (group)
-Last updated: 2026-11-28
 Related: `mapping_spec.md` (R9), `api_spec.md` (R7), `decisions.md`, `test_report.md` (R17)
 
 ## 1. Problem
@@ -37,7 +34,7 @@ Objectives:
 6. Set the clearance deadline using the Nager.Date holidays API (weekends and Philippine holidays skipped).
 7. Protect everything: hashed passwords, roles, parameterized queries, signed import files, masked IDs, audit log.
 
-In scope: 4 offices (Registrar, Library, Accounting, Student Affairs), 3 roles (student, staff, admin).
+Scope: 4 offices (Registrar, Library, Accounting, Student Affairs), 3 roles (student, staff, admin).
 
 Limitations:
 - Synthetic data only; the Hub is not connected to real DNSC systems.
@@ -120,11 +117,6 @@ Database rules: foreign keys are on, offices and statuses are limited by CHECK c
 - **How it is built:** the token is produced by the Hub; the QR image is drawn from the token (server side with the `qrcode` library as an SVG, or in the browser). Slips are valid for 30 days; asking again returns the same slip.
 - **Risk and plan B:** if the QR image cannot be drawn, the short code works on its own.
 
-### 7.2 Mobile-friendly PWA
-- **What:** the student page has a web app manifest and a service worker, so it can be installed on a phone home screen and still shows the last status when the connection is poor.
-- **Why it fits:** students check status from phones, often with weak connections at the end of the semester. No app store is needed, and it uses plain HTML, CSS and JavaScript.
-- **Risk and plan B:** the service worker caches only the page shell and the last status; if it causes problems, the page still works as a normal responsive web page.
-
 ## 8. Digital transformation impact
 
 | Before | After |
@@ -165,11 +157,11 @@ Impact on offices: no change to their own systems. They keep exporting the same 
 | Clearance logic | core | Done, tested |
 | Login, tokens, roles | R12 | Done, tested |
 | Sign-off, hold, list, audit log, reject log endpoints | R7, R16 | Done, tested |
-| Holidays and deadline endpoint | R6 | In progress |
-| Slip token, QR and verify endpoint | R15 | Planned |
-| Reports and masking | R10, R16 | Planned |
-| Automation script and daily HOLD summary | R1, R2 | Planned |
-| Frontend (login, student, staff, admin) | R8 | Not started |
+| Holidays and deadline endpoint | R6 | Done, tested |
+| Slip token, QR and verify endpoint | R15 | Done, tested |
+| Reports and masking | R10, R16 | Done, tested |
+| Automation script and daily HOLD summary | R1, R2 | Done, tested |
+| Frontend (login, student, staff, admin) | R8 | Done, tested |
 | Test report, user guide, final PDF | R17, R18 | Not started |
 
 ## 11. Schedule and risks
@@ -178,13 +170,5 @@ Impact on offices: no change to their own systems. They keep exporting the same 
 |---|---|
 | 15 | Design, mapping spec, API spec |
 | 16 | Importers, Registrar client, 3+ endpoints |
-| 17 | Security, client, automation, tests; start raters; code freeze at the end |
+| 17 | Security, client, automation, tests; start raters; code freeze |
 | 18 | Final demo |
-
-| Risk | Plan B |
-|---|---|
-| Registrar API returns 503 or is down | Retry with backoff; keep the last synced students; show a message |
-| Nager.Date is unreachable | Use the saved holidays from the last successful call |
-| QR library missing on a machine | The short code works without it; the browser can draw the QR |
-| Network failure on demo day | Backup demo video; everything runs locally (mock Registrar, SQLite) |
-| A teammate falls behind | Pair review at each checkpoint; the lead tracks progress weekly |

@@ -63,56 +63,56 @@
             <div id="general-error" class="general-error" role="alert"></div>
             
             <section id="tab-clearance" class="card">
-    <h2 id="heading">Clearance</h2>
-    <div class="filters">
-        <div><label for="f-status">Status</label>
-            <select id="f-status">
-                <option value="">All</option>
-                <option>HOLD</option>
-                <option>CLEARED</option>
-            </select>
-        </div>
-    </div>
-    <div class="scroll">
-        <table>
-            <thead>
-                <tr>
-                    <th>Student</th>
-                    <th>Office</th>
-                    <th>Status</th>
-                    <th>Reason</th>
-                    <th>Updated</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody id="rows"></tbody>
-        </table>
-    </div>
-    <div class="empty" id="empty" hidden>No records match these filters.</div>
-    <div class="pager" id="pager"></div>
-</section>
+                <h2 id="heading">Clearance</h2>
+                <div class="filters">
+                    <div><label for="f-status">Status</label>
+                        <select id="f-status">
+                            <option value="">All</option>
+                            <option>HOLD</option>
+                            <option>CLEARED</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Student</th>
+                                <th>Office</th>
+                                <th>Status</th>
+                                <th>Reason</th>
+                                <th>Updated</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="rows"></tbody>
+                    </table>
+                </div>
+                <div class="empty" id="empty" hidden>No records match these filters.</div>
+                <div class="pager" id="pager"></div>
+            </section>
 
-<section class="card" id="tab-verify" hidden>
-    <h2>Verify a clearance slip</h2>
+            <section class="card" id="tab-verify" hidden>
+                <h2>Verify a clearance slip</h2>
 
-    <div class="scroll">
-        <video id="scan-video" class="scan-video" playsinline muted hidden></video>
-        <div id="verify-out" class="result"></div>
-    </div>
+                <div class="scroll">
+                    <video id="scan-video" class="scan-video" playsinline muted hidden></video>
+                    <div id="verify-out" class="result"></div>
+                </div>
 
-    <div class="actions">
-        <select id="scan-camera" class="scan-camera" aria-label="Camera" hidden></select>
-        <button type="button" class="btn btn-sm btn-primary" id="rescan-btn" hidden>
-            <i class="fa-solid fa-rotate-right"></i> Scan again
-        </button>
-        <button type="button" class="btn btn-sm ghost" id="scan-btn">
-            <i class="fa-solid fa-camera"></i> Scan with camera
-        </button>
-        <button type="button" class="btn btn-sm btn-primary" id="code-btn">
-            <i class="fa-solid fa-keyboard"></i> Enter code instead
-        </button>
-    </div>
-</section>
+                <div class="actions">
+                    <select id="scan-camera" class="scan-camera" aria-label="Camera" hidden></select>
+                    <button type="button" class="btn btn-sm btn-primary" id="rescan-btn" hidden>
+                        <i class="fa-solid fa-rotate-right"></i> Scan again
+                    </button>
+                    <button type="button" class="btn btn-sm ghost" id="scan-btn">
+                        <i class="fa-solid fa-camera"></i> Scan with camera
+                    </button>
+                    <button type="button" class="btn btn-sm btn-primary" id="code-btn">
+                        <i class="fa-solid fa-keyboard"></i> Enter code instead
+                    </button>
+                </div>
+            </section>
         </main>
     </div>
     

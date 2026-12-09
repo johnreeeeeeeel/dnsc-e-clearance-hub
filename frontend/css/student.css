@@ -339,3 +339,129 @@ th {
     padding-top: .75rem;
     border-top: 1px solid var(--line);
 }
+
+section.card,
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    height: calc(100vh - 5.8rem);
+    overflow: hidden;            
+    padding: 1.25rem;
+    background: var(--card);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, .12);
+    border: none !important;
+    border-radius: var(--r) !important;
+}
+
+section.card[hidden] {
+    display: none;
+}
+
+#tab-clearance,
+#tab-slip {
+    overflow-y: auto;
+}
+
+#tab-clearance > *,
+#tab-slip > * {
+    flex-shrink: 0;
+}
+
+/* Status Banner */
+.overall-banner {
+    padding: 1rem 1.25rem;
+    border-radius: var(--r);
+    text-transform: capitalize;
+}
+
+.overall-banner.CLEARED {
+    background: var(--green-bg);
+    color: var(--green);
+}
+
+.overall-banner.HOLD {
+    background: var(--red-bg);
+    color: var(--red);
+}
+
+.overall-banner h1 {
+    margin: 0
+}
+
+.overall-banner .banner-deadline {
+    font-size: .92rem;
+    color: var(--muted);
+    margin-top: .25rem
+}
+
+#deadline {
+    padding: 1rem 1.25rem;
+    border-radius: var(--r);
+    text-transform: capitalize;
+    border: 1px solid var(--line);
+    color: var(--red);
+    font-weight: 500;
+}
+
+/* Offices */
+.offices {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    list-style: none;
+    margin: 0;
+    padding: 1rem 1.25rem;
+    background-color: var(--card);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.12);
+    border-radius: var(--r);
+}
+
+.offices ul {
+    margin: 0;
+    padding: 0;
+    background-color: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.offices li {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .25rem;
+    padding: .85rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--r);
+}
+
+.offices li small {
+    color: var(--muted);
+}
+
+.offices li .badge {
+    flex-shrink: 0;
+}
+
+/* Status Badges */
+.badge {
+    display: inline-block;
+    padding: .1rem .6rem;
+    border-radius: 99px;
+    font-size: .85rem;
+    font-weight: 600
+}
+
+.badge.CLEARED {
+    background: var(--green-bg);
+    color: var(--green)
+}
+
+.badge.HOLD {
+    background: var(--red-bg);
+    color: var(--red)
+}
+
+
+

@@ -1,8 +1,5 @@
 # Hub REST API Specification (R7)
 
-Owner: Mike Ceazar Diongzon (API developer). Security: Jason Bulay-og.
-Last updated: 2026-11-28
-Base URL (dev): `http://127.0.0.1:5000/api/v1`. All bodies are JSON (`Content-Type: application/json`) except report downloads.
 Code: `backend/app.py` (routes), `backend/clearance.py`, `backend/security.py`, `backend/holidays.py`, `backend/slips.py`, `backend/reports.py`.
 
 ## 1. Conventions
@@ -24,7 +21,7 @@ A 500 never includes internal details.
 | Code | Meaning |
 |---|---|
 | 200 | OK |
-| 400 | Bad input: failed validation, unknown or repeated query parameter, unknown body field |
+| 400 | Bad input |
 | 401 | No, invalid or expired token; wrong login |
 | 403 | Logged in, but wrong role or wrong office |
 | 404 | Student or record not found; unknown path |
@@ -34,9 +31,7 @@ A 500 never includes internal details.
 | 422 | Valid request but a rule blocks it (slip while on HOLD) |
 | 429 | Too many failed logins |
 | 500 | Server error |
-| 503 | A needed service is unavailable (holidays API with no saved copy; slip key not set) |
-
-**Error codes.** `BAD_INPUT`, `NO_TOKEN`, `BAD_TOKEN`, `TOKEN_EXPIRED`, `BAD_LOGIN`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `CONFLICT`, `NOT_CLEARED`, `TOO_MANY_ATTEMPTS`, `TOO_LARGE`, `HOLIDAYS_UNAVAILABLE`, `SLIP_UNAVAILABLE`, `SERVER_ERROR`.
+| 503 | A needed service is unavailable |
 
 **Input validation (R11, allow-lists).**
 
@@ -50,37 +45,13 @@ A 500 never includes internal details.
 | `format` | csv, json or xml |
 | `username` | `^[A-Za-z0-9._-]{1,64}$` |
 | `password` | text, 1 to 128 characters |
-| `note`, `reason` | text up to 200 characters, no control characters (`reason` at least 3) |
+| `note`, `reason` | text up to 200 characters, reason at least 3 |
 | slip `token` | letters, digits, `.`, `_`, `-`, up to 600 characters |
 | slip `code` | `XXXX-XXXX-XXXX` (A to Z and 2 to 7) |
-| Query string | only the parameters an endpoint lists; any other or repeated parameter gives 400 |
-| Request body | absent or a JSON object with only the documented fields; extra fields give 400 |
+| Query string | only the parameters an endpoint lists |
+| Request body | absent or a JSON object with only the documented fields |
 
-**Security headers on every response:** `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`. CORS only for the origins in `CORS_ORIGINS` (default `http://127.0.0.1:5500` and `http://localhost:5500`).
-
-**Display rule for clients.** Text from files and staff (hold reasons, reject-log `student_id`) is returned as plain data. Clients must show it as text (`textContent`), never as HTML.
-
-## 2. Endpoint summary
-
-| # | Method | Path | Role | Purpose |
-|---|---|---|---|---|
-| 1 | GET | /health | public | Server alive |
-| 2 | POST | /auth/login | public | Get a token |
-| 3 | GET | /me/clearance | student | Own status per office and overall |
-| 4 | GET | /students/{student_id}/clearance | staff, admin | One student's status, full detail |
-| 5 | GET | /clearance | staff (own office), admin | List by office and status, paged |
-| 6 | POST | /clearance/{student_id}/{office}/signoff | staff (own office), admin | Mark an office CLEARED |
-| 7 | POST | /clearance/{student_id}/{office}/hold | staff (own office), admin | Put an office on HOLD |
-| 8 | GET | /deadline | any logged in | Clearance deadline |
-| 9 | GET | /me/slip | student | Get the signed clearance slip |
-| 10 | GET | /slip/verify | staff, admin | Verify a slip token or short code |
-| 11 | GET | /reports/clearance | admin, Registrar staff | Report as CSV, JSON or XML, masked IDs |
-| 12 | GET | /audit-log | admin | Sign-offs, holds and report downloads |
-| 13 | GET | /imports/rejects | admin | Reject log from the importers |
-
-Status of the code: endpoints 1 to 7, 12 and 13 are built and tested; 8 to 11 are specified here and built in Phase 3.
-
-## 3. Endpoints
+## 2. Endpoints
 
 ### 1. GET /health
 No auth. **200** `{"status": "ok"}`
@@ -236,10 +207,3 @@ Role: admin. Query: `source` (library, accounting or registrar), `page`, `size`.
 | Slip while on HOLD | 422 |
 | Report contains a real student ID or name | never (checked in tests) |
 | Body larger than 16 KB | 413 |
-
-## 6. Calls the Hub makes to other systems
-
-| System | Used for | Error handling |
-|---|---|---|
-| Registrar mock API (`REGISTRAR_API_URL`, header `X-API-Key`) | Student master list, paged 20 at a time | 503 and 5xx retried (up to 4 tries, waits `Retry-After`, capped at 10 s), timeout 5 s, connection errors retried, 401 / 404 / 400 stop at once, bad JSON or wrong shape rejected, nothing saved if any page fails |
-| Nager.Date `PublicHolidays/{year}/PH` | Holidays for the deadline | 3 tries with waits, 4xx stops, bad JSON rejected, saved copy used if the service is down |
