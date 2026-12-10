@@ -13,8 +13,6 @@ Endpoints
     GET  /api/v1/me/slip                                      student (only when fully cleared)
     POST /api/v1/slip/verify                                  staff, admin (token or short code)
     GET  /api/v1/reports/clearance?format=csv|json|xml        admin (masked IDs)
-Run:  python backend/app.py      (needs HUB_SECRET_KEY in .env)
-Spec: docs/api_spec.md
 """
 import functools
 import json
