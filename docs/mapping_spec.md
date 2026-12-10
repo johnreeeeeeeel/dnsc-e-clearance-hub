@@ -115,7 +115,7 @@ Checks run in this order. The first failure refuses the **whole file** before an
 
 What happens next:
 - Every refusal is written to `import_log` (result = the code) with **nonce NULL**. The nonce is stored **only after a successful import** (even if some rows were rejected). Reason: a tampered copy has the same manifest and nonce as the real file, so storing its nonce would make the real file look like a replay.
-- The automation script moves a refused file and its manifest to `quarantine/`, **except** `NO_MANIFEST` and `NO_FILE`, which stay in `drop_folder/` (the manifest may still be arriving). A successfully imported file goes to `archive/`.
+- The automation script moves a refused file and its manifest to `archive/rejected/<timestamp>/`, **except** `NO_MANIFEST` and `NO_KEY`, which stay in `drop_folder/` (retry later). A successfully imported file goes to `archive/<timestamp>/`.
 
 ## 7. Student Affairs (manual)
 
@@ -156,19 +156,22 @@ Looks wrong but is **accepted**: empty LastPaymentDate (8 rows for Registrar stu
 
 ## 9. Output mapping: Registrar report (R10, R16)
 
-`GET /api/v1/reports/clearance?format=csv|json|xml`. One row per student and office. **Names, real IDs and hold reasons are not included.**
+`GET /api/v1/reports/clearance?format=csv|json|xml` (admin only; default format is csv). **One row per student.** Names, real IDs and hold reasons are not included.
 
 | Report field | Taken from | Rule |
 |---|---|---|
-| student_id | clearance.student_id | **Masked**: `2024-45481` becomes `2024-***81` (year and last 2 digits). Anything not matching the ID pattern becomes `****-*****`. |
+| student | students.student_id | **Masked**: `2024-45481` becomes `2024-***81` (year and last 2 digits). Anything not matching the ID pattern becomes `****`. |
 | program | students.program_code | Copy |
 | year_level | students.year_level | Copy |
-| office | clearance.office | Copy |
-| status | clearance.status (CLEARED if no row) | Copy |
 | overall | computed | Student's overall status (CLEARED or HOLD) |
+| registrar | clearance (or DEFAULT) | Status for REGISTRAR |
+| library | clearance (or DEFAULT) | Status for LIBRARY |
+| accounting | clearance (or DEFAULT) | Status for ACCOUNTING |
+| student_affairs | clearance (or DEFAULT) | Status for STUDENT_AFFAIRS |
 
-Format rules:
-- **CSV:** header row, UTF-8, one line per row. A cell starting with `=`, `+`, `-`, `@`, tab or CR gets a leading `'` (spreadsheet formula injection guard).
-- **JSON:** `{"generated_at", "count", "filters", "data": [...]}`.
-- **XML:** `<clearanceReport generated="..." count="..."><row>...</row></clearanceReport>`, built with an XML library so special characters are escaped.
+Format rules (see `backend/reports.py`):
+- **CSV:** header row (`student,program,year_level,overall,registrar,library,accounting,student_affairs`), UTF-8, one line per student.
+- **JSON:** `{"generated_at", "count", "students": [...]}`.
+- **XML:** `<clearance_report generated_at="..." count="..."><student>...</student></clearance_report>`, built with an XML library so special characters are escaped.
 - Two different students can share one masked ID (same year and last 2 digits). That is accepted for a posted report.
+- Every download is written to the audit log (action REPORT).

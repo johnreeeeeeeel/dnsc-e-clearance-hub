@@ -29,7 +29,7 @@ Objectives:
 1. Pull the official student list from the Registrar API (master record).
 2. Import the Library XML and Accounting CSV automatically into one common schema, logging every rejected record with a reason.
 3. Compute CLEARED or HOLD per office and overall.
-4. Provide a secured REST API for students, office staff and the Registrar.
+4. Provide a secured REST API for students, office staff and the admin.
 5. Give students a mobile-friendly client and a verifiable clearance slip.
 6. Set the clearance deadline using the Nager.Date holidays API (weekends and Philippine holidays skipped).
 7. Protect everything: hashed passwords, roles, parameterized queries, signed import files, masked IDs, audit log.
@@ -41,7 +41,7 @@ Limitations:
 - The office systems stay as they are: the Hub only reads their exports.
 - Student Affairs has no export; staff enter its holds by hand.
 - No email or SMS notifications.
-- Demo accounts share one demo password; real accounts would need individual passwords or single sign-on.
+- Demo accounts use passwords from `.env`; real accounts would need individual passwords or single sign-on.
 
 ## 4. Architecture
 
@@ -55,7 +55,7 @@ Limitations:
          |          +------v-----------------v------+             |
          |          | Automation scripts (R1, R2)   |             |
          |          | verify manifest, run importers|             |
-         |          | log, archive / quarantine,    |             |
+         |          | log, archive / rejected,      |             |
          |          | daily HOLD summary            |             |
          |          +---------------+---------------+             |
  +-------v--------------------------v-----------------------------v---------+
@@ -68,29 +68,29 @@ Limitations:
  |  Clearance logic   Slip service    Report builder                         |
  |  Security layer: PBKDF2 passwords, tokens, roles, HMAC checks, masking,   |
  |                  audit log                                                |
- |  Hub REST API  (13 endpoints, R7)                                         |
+ |  Hub REST API  (12 endpoints, R7)                                         |
  +-----------+-----------------------+----------------------+----------------+
              |                       |                      |
-     Student client          Staff client            Admin / Registrar client
-     (QR slip, PWA)        (sign off / hold)        (reports, audit log)
+     Student client          Staff client            Admin client
+     (QR slip)             (sign off / hold)        (reports, audit log)
           HTML + CSS + JS, calls ONLY the Hub REST API (R8)
 ```
 
 Rule: office files reach the Hub only through the automation script and importers. Every client reaches data only through the Hub REST API, never the database.
 
-Code map: `backend/` (app.py routes; db.py; config.py; security.py; registrar_client.py; holidays.py; clearance.py; slips.py; reports.py; importers/), `frontend/`, `scripts/`, `mock_registrar/`, `drop_folder/`, `archive/`, `quarantine/`, `logs/`.
+Code map: `backend/` (app.py routes; db.py; config.py; security.py; registrar_client.py; holidays.py; clearance.py; slips.py; reports.py; importers/), `frontend/`, `scripts/`, `mock_registrar/`, `drop_folder/`, `archive/`, `logs/`.
 
 ## 5. Data flow
 
-1. **Registrar sync.** The Hub calls the Registrar API page by page (size 20), retries on 503 (waits `Retry-After`), handles 401, 404, timeouts and bad JSON, validates each record, and saves the 40 students plus the REGISTRAR clearance rows (LOA gives HOLD). Nothing is saved unless every page arrived.
+1. **Registrar sync.** The Hub calls the Registrar API page by page (size 20), retries on 503 (waits `Retry-After`), handles 401, 404, timeouts and bad JSON, validates each record, and saves the students plus the REGISTRAR clearance rows (LOA gives HOLD). Nothing is saved unless every page arrived.
 2. **Drop folder.** The scheduled script finds new `.xml` and `.csv` files in `drop_folder/`.
 3. **Manifest check.** For each file: signature, SHA-256 hash of the raw bytes, source, replay (nonce) and record count. A failed check refuses the whole file before any record is read.
 4. **Import.** The importer maps each record to the common schema, validates it against the Registrar list, writes valid rows to `clearance` and rejected records to `reject_log` with reason codes. The import is all or nothing.
-5. **Archive and log.** A successful file moves to `archive/`; a refused one moves to `quarantine/`. A timestamped log is written to `logs/`, and the nonce is stored so the same file cannot be imported twice.
+5. **Archive and log.** A successful file moves to `archive/<timestamp>/`; a refused one moves to `archive/rejected/<timestamp>/`. A timestamped log is written to `logs/`, and the nonce is stored so the same file cannot be imported twice. Files with `NO_MANIFEST` or `NO_KEY` stay in `drop_folder/` for retry.
 6. **Status.** Overall status is computed from the 4 office rows. An office with no row counts as CLEARED.
-7. **Deadline.** The deadline service gets Philippine holidays from Nager.Date (saved for 24 hours, and used when the API is down) and counts N = 5 working days from the start date.
-8. **Clients.** The student logs in and sees status, reasons and the deadline, and (when CLEARED) a QR slip. Office staff sign off or put a hold, and every action is audit logged. The Registrar and admin download masked reports (CSV, JSON, XML).
-9. **Slip check.** Any office scans the QR code or types the short code; the Hub verifies the signature, the expiry and that the student is still CLEARED.
+7. **Deadline.** Embedded in `GET /me/clearance`. Counts N working days (default 15) from the start date, skipping weekends and Philippine holidays. Holidays are cached; if the API is down and a year is missing, only weekends are skipped and `holidays_checked=false`.
+8. **Clients.** The student logs in and sees status, reasons and the deadline, and (when CLEARED) a QR slip. Office staff sign off or put a hold, and every action is audit logged. Admin downloads masked reports (CSV, JSON, XML).
+9. **Slip check.** Any office scans the QR code or types the short code; the Hub verifies the signature, the expiry and that the student is still CLEARED (`POST /slip/verify`).
 10. **Daily summary.** A scheduled script writes a "students on HOLD" summary for each office.
 
 ## 6. Data model (SQLite)
@@ -105,17 +105,20 @@ Code map: `backend/` (app.py routes; db.py; config.py; security.py; registrar_cl
 | audit_log | id, when, who, action, student_id, office, detail |
 | holidays_cache | date (PK), name, year |
 | slips | code (PK), student_id, issued_at, expires_at (epoch seconds) |
-| settings | key, value (clearance_start_date, working_days, holidays_fetched_<year>) |
+| settings | key, value (clearance_start, clearance_working_days, …) |
 
 Database rules: foreign keys are on, offices and statuses are limited by CHECK constraints, and every query uses `?` placeholders.
 
 ## 7. Emerging technology (R4: the group needs 2)
 
 ### 7.1 QR clearance slip
-- **What:** when all 4 offices are CLEARED, the student gets a slip: a signed token (HMAC-SHA256 over student ID, a slip code, issue time and expiry), shown as a QR code and as a short code (`K7QM-2WXP-9DTA`).
-- **Why it fits:** the paper form is the core problem. The slip replaces it, cannot be forged without the Hub's key, and any office can verify it in seconds through `GET /slip/verify`. The check also confirms the student is still CLEARED, so a hold added later cancels the slip.
-- **How it is built:** the token is produced by the Hub; the QR image is drawn from the token (server side with the `qrcode` library as an SVG, or in the browser). Slips are valid for 30 days; asking again returns the same slip.
-- **Risk and plan B:** if the QR image cannot be drawn, the short code works on its own.
+- **What:** when all 4 offices are CLEARED, the student gets a slip: a signed token (HMAC-SHA256, `typ: "slip"`), shown as a QR code (SVG) and as a short code (`K7QM-2WXP-9DTA`).
+- **Why it fits:** the paper form is the core problem. The slip replaces it, cannot be forged without the Hub's key, and any office can verify it in seconds through `POST /slip/verify`. The check also confirms the student is still CLEARED, so a hold added later cancels the slip.
+- **How it is built:** the token is produced by the Hub; the QR image is drawn server-side with the `qrcode` library as SVG. Slips are valid for 30 days; asking again returns the same slip.
+- **Risk and plan B:** if the QR library is missing the endpoint returns 503; the short code still works for manual entry.
+
+### 7.2 Responsive / mobile-friendly client
+- Sidebar collapses on small screens; students can check status and show the QR slip from a phone browser without installing an app.
 
 ## 8. Digital transformation impact
 
@@ -126,7 +129,7 @@ Database rules: foreign keys are on, offices and statuses are limited by CHECK c
 | Students forget holidays and miss office days | The deadline is shown and skips weekends and Philippine holidays |
 | A lost form means starting again | Status is stored in the Hub; the slip can be shown again any time |
 | Staff sign by hand and there is no record | Every sign-off and hold is in an audit log (who, what, when) |
-| The Registrar compiles lists by hand | The Registrar downloads CSV, JSON or XML with masked IDs |
+| The Registrar compiles lists by hand | Admin downloads CSV, JSON or XML with masked IDs |
 
 Impact on offices: no change to their own systems. They keep exporting the same files, and staff only handle exceptions (holds and sign-offs).
 
@@ -140,11 +143,11 @@ Impact on offices: no change to their own systems. They keep exporting the same 
 | Input validation (R11) | Allow-lists for every body field, query parameter and path value; unknown parameters refused; body limit 16 KB |
 | Imported files (R11, R14) | HMAC-signed manifest, hash of raw bytes, nonce replay protection, 20 MB limit, strict CSV header, XML DOCTYPE/ENTITY banned |
 | Database (R13) | Parameterized queries only, foreign keys and CHECK constraints |
-| Secrets (R13) | Only in `.env` (never committed); `.env.example` has placeholders; HTTPS when deployed |
-| Slips (R15) | HMAC-signed, expiring, verified by the API; a "slip:" prefix separates them from login tokens |
-| Masking and audit (R16) | Reports show `2024-***81`; every sign-off, hold and report download is logged with who, what, when |
+| Secrets (R13) | Only in `.env` (never committed); HTTPS when deployed |
+| Slips (R15) | HMAC-signed with `typ: "slip"`, expiring, verified by the API |
+| Masking and audit (R16) | Reports show `2024-***81`; every sign-off, hold, report download and new slip is logged with who, what, when |
 | Errors | JSON error bodies; a 500 never shows internals |
-| Browser | `Cache-Control: no-store`, `nosniff`, CORS limited to the frontend origin; clients show server text with `textContent` |
+| Browser | `Cache-Control: no-store`, `nosniff`, CORS limited to the frontend origin; clients show server text with safe DOM builders |
 
 ## 10. Implementation status (update before each checkpoint)
 
@@ -157,12 +160,12 @@ Impact on offices: no change to their own systems. They keep exporting the same 
 | Clearance logic | core | Done, tested |
 | Login, tokens, roles | R12 | Done, tested |
 | Sign-off, hold, list, audit log, reject log endpoints | R7, R16 | Done, tested |
-| Holidays and deadline endpoint | R6 | Done, tested |
+| Holidays and deadline (embedded in /me/clearance) | R6 | Done, tested |
 | Slip token, QR and verify endpoint | R15 | Done, tested |
 | Reports and masking | R10, R16 | Done, tested |
 | Automation script and daily HOLD summary | R1, R2 | Done, tested |
 | Frontend (login, student, staff, admin) | R8 | Done, tested |
-| Test report, user guide, final PDF | R17, R18 | Not started |
+| Test report, user guide, final PDF | R17, R18 | In progress |
 
 ## 11. Schedule and risks
 
