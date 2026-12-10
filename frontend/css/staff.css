@@ -339,3 +339,39 @@ th {
     padding-top: .75rem;
     border-top: 1px solid var(--line);
 }
+
+/* Verify result */
+.verify-result {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-radius: var(--r);
+    text-transform: capitalize;
+}
+
+.verify-result > i {
+    font-size: 2rem;
+    line-height: 1;
+}
+
+.verify-result strong {
+    display: block;
+    margin-bottom: .35rem;
+    font-size: 1.15rem;
+}
+
+.verify-result p {
+    font-size: .95rem;
+    line-height: 1.5;
+}
+
+.verify-result.valid {
+    background: var(--green-bg);
+    color: var(--green);
+}
+
+.verify-result.invalid {
+    background: var(--red-bg);
+    color: var(--red);
+}

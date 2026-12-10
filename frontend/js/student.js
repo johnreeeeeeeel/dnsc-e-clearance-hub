@@ -43,7 +43,7 @@ $("#slip-btn").addEventListener("click", async () => {
   try {
     const s = await api("/me/slip");
     const img = h("img", { alt: "QR code of your clearance slip", src: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s.qr_svg) });
-    out.replaceChildren(img, h("p", {}, `Valid for ${Math.round(s.expires_in / 86400)} days.`));
+    out.replaceChildren(h("div", { class: "slip-frame" }, img));
   } catch (ex) {
     out.replaceChildren(h("div", { class: "general-error" }, ex.message));
   }

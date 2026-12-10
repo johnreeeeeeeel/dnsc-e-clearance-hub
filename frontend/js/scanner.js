@@ -16,8 +16,7 @@
   let detector = null, stream = null, frame = null, busy = false, run = 0, starting = false;
   try { if ("BarcodeDetector" in window) detector = new BarcodeDetector({ formats: ["qr_code"] }); } catch { detector = null; }
 
-  const say = (msg) => out.replaceChildren(h("div", { class: "error" }, msg));
-  const savedCamera = () => { try { return sessionStorage.getItem(CAMERA_KEY); } catch { return null; } };
+  const say = (msg) => out.replaceChildren(h("div", { class: "general-error" }, msg));  const savedCamera = () => { try { return sessionStorage.getItem(CAMERA_KEY); } catch { return null; } };
   const saveCamera = (id) => { try { sessionStorage.setItem(CAMERA_KEY, id); } catch { /* ignore */ } };
 
   function loadScript(src) {

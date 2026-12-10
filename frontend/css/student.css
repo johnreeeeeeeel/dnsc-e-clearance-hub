@@ -463,5 +463,38 @@ section.card[hidden] {
     color: var(--red)
 }
 
+/* Clearance slip */
+.slip-out {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: .5rem 0;
+}
 
+.slip-out:empty {
+    display: none;
+}
 
+.slip-out .general-error {
+    width: 100%;
+}
+
+.slip-frame {
+    width: fit-content;
+    max-width: 100%;
+    padding: 1rem;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-top: 6px solid var(--green);
+    border-radius: var(--r);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, .12);
+}
+
+.slip-frame img {
+    display: block;
+    width: min(320px, 100%);
+    height: auto;
+}

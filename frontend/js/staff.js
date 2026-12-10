@@ -34,7 +34,7 @@ function row(r) {
 const dlg = $("#dlg");
 let pending = null;
 function openAction(r) {
-  const hold = r.status === "CLEARED";                     
+  const hold = r.status === "CLEARED";
   pending = { r, hold };
   $("#dlg-title").textContent = (hold ? "Hold: " : "Clear: ") + r.name + " (" + OFFICE_NAMES[r.office] + ")";
   $("#dlg-label").textContent = hold ? "Reason for the hold (3 to 200 characters)" : "Note (optional)";
@@ -57,17 +57,36 @@ $("#dlg-form").addEventListener("submit", async (e) => {
 });
 
 // ---- slip verification
+const verdict = (ok, title, lines) =>
+  h("div", { class: "verify-result " + (ok ? "valid" : "invalid") },
+    h("i", { class: ok ? "fa-solid fa-circle-check" : "fa-solid fa-circle-xmark" }),
+    h("div", {},
+      h("strong", {}, title),
+      ...lines.map(t => h("p", {}, t))));
+
 $("#verify-btn").addEventListener("click", async () => {
-  const out = $("#verify-out"), token = $("#slip-token").value.trim();
-  if (!token) { out.replaceChildren(h("div", { class: "error" }, "Enter the short code or paste the slip token first.")); return; }
+  const out = $("#verify-out");
+  const value = $("#slip-token").value.trim();
+  if (!value) {
+    out.replaceChildren(h("div", { class: "general-error" }, "Enter the short code or paste the slip token first."));
+    return;
+  }
+  const compact = value.replace(/\s+/g, "");
+  const isCode = /^[A-Za-z2-7]{4}-[A-Za-z2-7]{4}-[A-Za-z2-7]{4}$/.test(compact);
   try {
-    const r = await api("/slip/verify", { method: "POST", body: { token } });
+    const r = await api("/slip/verify", {
+      method: "POST",
+      body: isCode ? { code: compact } : { token: value },
+    });
     out.replaceChildren(r.valid
-      ? h("div", { class: "card banner CLEARED" }, h("strong", {}, "Valid slip"),
-          h("p", {}, `${r.name} (${r.student_id}) - ${r.program}, year ${r.year_level}`),
-          h("p", {}, "Expires " + fmtDate(r.expires_at)))
-      : h("div", { class: "card banner HOLD" }, h("strong", {}, "Not valid"), h("p", {}, r.message)));
-  } catch (ex) { out.replaceChildren(h("div", { class: "error" }, ex.message)); }
+      ? verdict(true, "Valid slip", [
+          r.name,
+          `${r.student_id} · ${r.program}, year ${r.year_level}`,
+          "Expires " + fmtDate(r.expires_at)])
+      : verdict(false, "Not valid", [r.message]));
+  } catch (ex) {
+    out.replaceChildren(h("div", { class: "general-error" }, ex.message));
+  }
 });
 
 if (officeSel) officeSel.addEventListener("change", () => load(1));
